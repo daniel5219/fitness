@@ -1,0 +1,52 @@
+FITNESS-APP – SO KOMMT SIE AUFS HANDY
+=====================================
+
+TEIL 1: Firebase (gratis Datenbank) – ca. 10 Minuten, am PC
+------------------------------------------------------------
+1. https://console.firebase.google.com öffnen, mit Google-Konto anmelden.
+2. "Projekt erstellen" → Name z. B. "fitness" → Google Analytics AUS → Erstellen.
+   (Kein Zahlungsmittel nötig, du bleibst im Gratis-Plan "Spark".)
+3. Links: Build → Authentication → "Jetzt starten"
+   → Anbieter "E-Mail/Passwort" → aktivieren → Speichern.
+4. Links: Build → Firestore Database → "Datenbank erstellen"
+   → Standort: europe-west3 (Frankfurt) → "Im Produktionsmodus starten" → Erstellen.
+5. In Firestore oben Tab "Regeln": alles löschen, den Inhalt von
+   firestore-regeln.txt einfügen → "Veröffentlichen".
+6. Zahnrad (Projekteinstellungen) → unten "Deine Apps" → Web-Symbol </>
+   → App-Name "fitness" → "App registrieren" (Hosting NICHT anhaken).
+   Es erscheint ein Code mit "const firebaseConfig = { ... }".
+7. Die Werte (apiKey, authDomain, projectId, storageBucket,
+   messagingSenderId, appId) in die Datei firebase-config.js kopieren.
+
+TEIL 2: GitHub Pages (gratis Webadresse) – ca. 5 Minuten
+--------------------------------------------------------
+1. Auf https://github.com ein Konto erstellen.
+2. Oben rechts "+" → "New repository" → Name: fitness → Public → Create.
+3. "uploading an existing file" anklicken → ALLE Dateien aus diesem Ordner
+   hineinziehen (nicht den Ordner selbst) → "Commit changes".
+4. Settings → Pages → Source: "Deploy from a branch"
+   → Branch: main, Ordner: / (root) → Save.
+5. Nach 1–2 Minuten ist die App erreichbar unter:
+   https://DEINNAME.github.io/fitness/
+
+TEIL 3: Firebase die Adresse erlauben
+-------------------------------------
+Firebase → Authentication → Tab "Einstellungen" → "Autorisierte Domains"
+→ "Domain hinzufügen" → DEINNAME.github.io
+
+TEIL 4: Auf den Handy-Bildschirm
+--------------------------------
+iPhone:  Adresse in SAFARI öffnen → Teilen-Symbol → "Zum Home-Bildschirm".
+Android: Adresse in CHROME öffnen → ⋮ → "App installieren"
+         (oder "Zum Startbildschirm hinzufügen").
+
+Dann die App öffnen → Mehr → Konto → "Konto erstellen" (E-Mail + Passwort).
+Ab jetzt wird alles gesichert. Am zweiten Gerät einfach mit denselben Daten anmelden.
+
+HINWEISE
+--------
+- Ohne Firebase-Daten funktioniert die App auch, speichert aber nur am Handy.
+- Der apiKey in firebase-config.js ist kein Geheimnis. Geschützt werden deine
+  Daten durch die Regeln aus Schritt 1.5 und dein Passwort.
+- Änderst du später etwas an der App: Datei auf GitHub ersetzen und in sw.js
+  die Version (fitness-v1 → fitness-v2) erhöhen, damit das Handy updatet.
