@@ -646,7 +646,9 @@ function calcTargets(pf){const age=new Date().getFullYear()-(+pf.birth||2000),w=
 // ---------- Daten-Helfer ----------
 const sorted=()=>S.workouts.slice().sort((a,b)=>b.start-a.start);
 function prevSets(id,excl){for(const w of sorted()){if(w.id===excl)continue;const x=w.ex.find(x=>x.id===id);if(x)return x.sets}return[]}
-const vol=w=>w.ex.reduce((t,x)=>{const e=EXM[x.id];if(!e||e.t!=='w')return t;return t+x.sets.reduce((s,q)=>s+(q.done!==false?(+q.a||0)*(+q.b||0):0),0)},0);
+const vol=w=>w.ex.reduce((t,x)=>{const e=EXM[x.id];if(!e||e.t!=='w')return t;return t+(x.uni?2:1)*x.sets.reduce((s,q)=>s+(q.done!==false?(+q.a||0)*(+q.b||0):0),0)},0);
+const UNI=/einarmig|einbeinig|konzentrationscurls/i;
+function lastUni(id){for(const w of sorted()){const x=w.ex.find(x=>x.id===id);if(x&&x.uni!=null)return !!x.uni}return UNI.test(EXM[id]?.n||'')}
 const nsets=w=>w.ex.reduce((t,x)=>t+x.sets.filter(q=>q.done!==false).length,0);
 const hours=()=>S.workouts.reduce((t,w)=>t+(w.end-w.start),0)/36e5;
 function fset(e,s){if(!s)return'–';const a=s.a===''||s.a==null?'':fmt(s.a),b=s.b===''||s.b==null?'':fmt(s.b);
@@ -735,13 +737,13 @@ function libList(q,m,pick){q=q.trim().toLowerCase();
 
 function rWorkout(){const a=S.active;
   return `<section class="wk"><div class="wkhead"><input id="wname" data-in="wname" value="${esc(a.name)}" aria-label="Name des Trainings">
-  <div class="wkstats"><span><b id="wtime">0:00</b>Dauer</span><span><b id="wvol">${fmt(vol({ex:a.ex.map(x=>({id:x.id,sets:x.sets.filter(s=>s.done)}))}))}</b>kg Volumen</span><button class="chip" data-act="restc" style="align-self:center;min-height:34px">Pause ${S.settings.rest} s</button><span><b id="wsets">${a.ex.reduce((t,x)=>t+x.sets.filter(s=>s.done).length,0)}</b>Sätze</span></div></div>
+  <div class="wkstats"><span><b id="wtime">0:00</b>Dauer</span><span><b id="wvol">${fmt(vol({ex:a.ex.map(x=>({id:x.id,uni:x.uni,sets:x.sets.filter(s=>s.done)}))}))}</b>kg Volumen</span><button class="chip" data-act="restc" style="align-self:center;min-height:34px">Pause ${S.settings.rest} s</button><span><b id="wsets">${a.ex.reduce((t,x)=>t+x.sets.filter(s=>s.done).length,0)}</b>Sätze</span></div></div>
   ${a.ex.length?a.ex.map(exCard).join(''):`<div class="empty" style="margin:14px max(16px,4vw) 0"><h3>Noch keine Übung</h3><p class="mut">Füge deine erste Übung hinzu.</p></div>`}
   <button class="btn wide" data-act="pick" data-for="workout">Übung hinzufügen</button>
   <textarea id="wnote" data-in="wnote" placeholder="Notiz zum Training">${esc(a.note||'')}</textarea>
   <div class="row2"><button class="btn ghost dang" data-act="cancelW">Verwerfen</button><button class="btn pri" data-act="finishW">Beenden</button></div></section>`}
 function exCard(x,i){const e=EXM[x.id]||{n:'Gelöschte Übung',t:'w',m:''},prev=prevSets(x.id,S.active.id),[la,lb]=LBL[e.t];let cnt=0;const tg=target(x);
-  return `<div class="exc"><div class="exh"><button class="link" data-act="exinfo" data-id="${esc(x.id)}">${esc(e.n)}</button><button class="ic" data-act="exmenu" data-i="${i}" aria-label="Optionen">⋯</button></div>
+  return `<div class="exc"><div class="exh"><button class="link" data-act="exinfo" data-id="${esc(x.id)}">${esc(e.n)}</button>${'wb'.includes(e.t)&&!/Langhantel|SZ-Stange/.test(e.e)?`<button class="chip ${x.uni?'on':''}" data-act="uni" data-i="${i}" style="min-height:34px;padding:4px 12px">${x.uni?'1 Hand':'2 Hände'}</button>`:''}<button class="ic" data-act="exmenu" data-i="${i}" aria-label="Optionen">⋯</button></div>
   ${tg?`<p class="tgt">${esc(tg)}</p>`:''}
   <div class="sr hd ${lb?'':'one'}"><span>Satz</span><span>${la}</span>${lb?`<span>${lb}</span>`:''}<span></span></div>
   ${x.sets.map((s,j)=>{const p=prev[j],lab=s.t==='n'?++cnt:{w:'A',d:'D',f:'V'}[s.t],[da,db]=STEP[e.t];
@@ -944,7 +946,7 @@ function fillW(id,sets,kg,tr){const e=EXM[id];if(!e)return sets;const pv=prevSet
   else if(p){if(p.a!=='')s.a=+p.a;if(p.b!==''&&p.b!=null)s.b=+p.b}});return sets}
 function finishW(){const a=S.active,done=a.ex.reduce((t,x)=>t+x.sets.filter(s=>s.done).length,0);
   if(!done){ask('Kein Satz abgehakt. Training verwerfen?','Verwerfen',()=>{S.active=null;restEnd=0;putMeta('active',0);go('home')});return}
-  const w={id:a.id,name:a.name||'Training',start:a.start,end:Date.now(),note:a.note||'',rid:a.rid||'',ex:a.ex.map(x=>({id:x.id,note:x.note||'',sets:x.sets.filter(s=>s.done).map(({t,a,b})=>({t,a,b}))})).filter(x=>x.sets.length)};
+  const w={id:a.id,name:a.name||'Training',start:a.start,end:Date.now(),note:a.note||'',rid:a.rid||'',ex:a.ex.map(x=>({id:x.id,note:x.note||'',uni:!!x.uni,sets:x.sets.filter(s=>s.done).map(({t,a,b})=>({t,a,b}))})).filter(x=>x.sets.length)};
   const prs=[];w.ex.forEach(x=>{const e=EXM[x.id];if(!e||!'wb'.includes(e.t))return;const old=exStats(x.id).best;const nb=Math.max(...x.sets.map(s=>e1(+s.a,+s.b)));if(nb>old&&old>0)prs.push([e.n,nb,old])});
   const last=a.rid?sorted().find(o=>o.rid===a.rid):null,dv=last?vol(w)-vol(last):null;
   const mus={};w.ex.forEach(x=>{const m=EXM[x.id]?.m;if(m)mus[m]=(mus[m]||0)+x.sets.length});
@@ -960,19 +962,19 @@ function pickM(){openM(head(pickFor==='replace'||pickFor==='rreplace'?'Übung er
 function rEdit(){const r=editR,plans=[...new Set(S.routines.map(x=>x.plan).filter(Boolean))];
   openM(head(r.isNew?'Neue Routine':'Routine bearbeiten')+`<div class="form"><label class="full">Name<input id="rname" data-in="rname" value="${esc(r.name)}" placeholder="z. B. Push-Tag"></label><label class="full">Plan (Gruppe)<input id="rplan" data-in="rplan" list="plans" value="${esc(r.plan||'')}" placeholder="z. B. Push Pull Legs"><datalist id="plans">${plans.map(p=>`<option value="${esc(p)}">`).join('')}</datalist></label></div>
   ${flex()?'':`<p class="mut" style="margin:12px 0 6px">Trainingstage</p><div class="pick5" style="grid-template-columns:repeat(7,minmax(0,1fr))">${WD.map((d,i)=>`<button class="${(r.days||[]).includes(i)?'on':''}" data-act="rday" data-i="${i}">${d}</button>`).join('')}</div>`}
-  ${r.ex.map((x,i)=>`<div class="rt"><div><b>${esc(EXM[x.id]?.n||'?')}</b><span><label>Sätze <input id="rs${i}" data-in="rs" data-i="${i}" type="number" inputmode="numeric" value="${esc(x.sets)}" style="width:60px;padding:6px"></label> <label>Wdh <input id="rr${i}" data-in="rr" data-i="${i}" type="number" inputmode="numeric" value="${esc(x.tr??'')}" style="width:60px;padding:6px"></label>${'wb'.includes(EXM[x.id]?.t)?` <label>kg <input id="rk${i}" data-in="rk" data-i="${i}" type="number" inputmode="decimal" step="0.5" value="${esc(x.kg??'')}" placeholder="–" style="width:68px;padding:6px"></label>`:''}</span></div><button class="ic" data-act="rmv" data-i="${i}" aria-label="Nach oben">↑</button><button class="ic" data-act="rrep" data-i="${i}" aria-label="Ersetzen">⇄</button><button class="ic" data-act="rdel" data-i="${i}" aria-label="Entfernen">✕</button></div>`).join('')}
+  ${r.ex.map((x,i)=>`<div class="rt"><div><b>${esc(EXM[x.id]?.n||'?')}</b><span><label>Sätze <input id="rs${i}" data-in="rs" data-i="${i}" type="number" inputmode="numeric" value="${esc(x.sets)}" style="width:60px;padding:6px"></label> <label>Wdh <input id="rr${i}" data-in="rr" data-i="${i}" type="number" inputmode="numeric" value="${esc(x.tr??'')}" style="width:60px;padding:6px"></label>${'wb'.includes(EXM[x.id]?.t)?` <label>kg <input id="rk${i}" data-in="rk" data-i="${i}" type="number" inputmode="decimal" step="0.5" value="${esc(x.kg??'')}" placeholder="–" style="width:68px;padding:6px"></label>`:''}</span></div>${'wb'.includes(EXM[x.id]?.t)&&!/Langhantel|SZ-Stange/.test(EXM[x.id]?.e||'')?`<button class="chip ${(x.uni??UNI.test(EXM[x.id]?.n||''))?'on':''}" data-act="runi" data-i="${i}" style="min-height:34px;padding:4px 10px;flex:none">${(x.uni??UNI.test(EXM[x.id]?.n||''))?'1 Hand':'2 Hände'}</button>`:''}<button class="ic" data-act="rmv" data-i="${i}" aria-label="Nach oben">↑</button><button class="ic" data-act="rrep" data-i="${i}" aria-label="Ersetzen">⇄</button><button class="ic" data-act="rdel" data-i="${i}" aria-label="Entfernen">✕</button></div>`).join('')}
   <button class="btn wide" data-act="pick" data-for="routine">Übung hinzufügen</button><div class="row2">${r.isNew?'<button class="btn" data-act="close">Abbrechen</button>':'<button class="btn dang" data-act="delR">Löschen</button>'}<button class="btn pri" data-act="saveR">Speichern</button></div>`)}
 
 function exInfo(id){const e=EXM[id];if(!e)return;const s=exStats(id);CH.ex=s.pts;
   const[mp,ms]=exMus(id);openM(head(esc(e.n))+`<p class="mut">${esc(e.m)} · ${esc(e.e)}${e.custom?' · eigene Übung':''}</p>${mp.length?bodySvg(mp,ms):''}
   <div class="kpis"><div class="kpi"><b>${s.n}</b><span>Einheiten</span></div><div class="kpi"><b>${fmt(s.maxW)}</b><span>${e.t==='t'?'längste Sek':e.t==='c'?'weiteste km':'max kg'}</span></div><div class="kpi"><b>${s.best?fmt(s.best):'–'}</b><span>1RM geschätzt</span></div></div>
   ${'wb'.includes(e.t)?`<h2>1RM-Verlauf</h2><svg class="ch" data-chart="ex" data-u="kg"></svg>`:''}
-  <h2>Verlauf</h2>${s.hist.length?s.hist.slice(0,15).map(h=>`<p><b>${fday(h.w.start)}</b><br><span class="mut">${h.x.sets.map(q=>esc(fset(e,q))).join(' · ')}</span></p>`).join(''):'<p class="mut">Noch nicht trainiert.</p>'}
+  <h2>Verlauf</h2>${s.hist.length?s.hist.slice(0,15).map(h=>`<p><b>${fday(h.w.start)}</b>${h.x.uni?' <span class="mut">· 1 Hand</span>':''}<br><span class="mut">${h.x.sets.map(q=>esc(fset(e,q))).join(' · ')}</span></p>`).join(''):'<p class="mut">Noch nicht trainiert.</p>'}
   ${e.custom?`<button class="btn dang wide" data-act="delEx" data-id="${esc(e.id)}">Eigene Übung löschen</button>`:''}`);charts()}
 function wDet(id){const w=S.workouts.find(w=>w.id===id);if(!w)return;
   openM(head(esc(w.name))+`<p class="mut">${new Date(w.start).toLocaleString('de-AT',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}</p>
   <div class="kpis"><div class="kpi"><b>${fdur((w.end-w.start)/1000)}</b><span>Dauer</span></div><div class="kpi"><b>${fmt(vol(w))}</b><span>kg Volumen</span></div><div class="kpi"><b>${nsets(w)}</b><span>Sätze</span></div></div>
-  ${w.ex.map(x=>{const e=EXM[x.id]||{n:'?',t:'w'};return `<h3 style="margin-top:16px">${esc(e.n)}</h3><p class="mut" style="margin:4px 0">${x.sets.map(q=>esc(fset(e,q))).join(' · ')}</p>${x.note?`<p style="margin:0">${esc(x.note)}</p>`:''}`}).join('')}
+  ${w.ex.map(x=>{const e=EXM[x.id]||{n:'?',t:'w'};return `<h3 style="margin-top:16px">${esc(e.n)}${x.uni?' <span class="mut" style="font-size:14px">· 1 Hand</span>':''}</h3><p class="mut" style="margin:4px 0">${x.sets.map(q=>esc(fset(e,q))).join(' · ')}</p>${x.note?`<p style="margin:0">${esc(x.note)}</p>`:''}`}).join('')}
   ${w.note?`<p>${esc(w.note)}</p>`:''}
   <div class="row2"><button class="btn" data-act="again" data-id="${esc(w.id)}">Wiederholen</button><button class="btn" data-act="w2r" data-id="${esc(w.id)}">Als Routine</button></div><button class="btn dang wide" data-act="delW" data-id="${esc(w.id)}">Training löschen</button>`)}
 
@@ -1068,15 +1070,15 @@ const A={
   applyT:()=>{const t=calcTargets(S.settings.profile||{});['kcal','p','c','f','water'].forEach(k=>S.settings[k]=t[k]);putMeta('settings');toast('Ziele übernommen');render()},
   trt:b=>{trTab=b.dataset.k;render()},prt:b=>{prTab=b.dataset.k;render()},met:b=>{meTab=b.dataset.k;render()},range:b=>{range=b.dataset.k;render()},
   startEmpty:()=>startW('Training am '+new Date().toLocaleDateString('de-AT',{weekday:'long'}),[]),
-  startR:b=>{const r=S.routines.find(r=>r.id===b.dataset.id);if(r)startW(r.name,r.ex.filter(x=>EXM[x.id]).map(x=>({id:x.id,tr:x.tr,sets:fillW(x.id,mkSets(+x.sets||3),x.kg,x.tr)})),r.id)},
-  again:b=>{const w=S.workouts.find(w=>w.id===b.dataset.id);closeM();if(w)startW(w.name,w.ex.map(x=>({id:x.id,sets:mkSets(x.sets.length)})),w.rid)},
+  startR:b=>{const r=S.routines.find(r=>r.id===b.dataset.id);if(r)startW(r.name,r.ex.filter(x=>EXM[x.id]).map(x=>({id:x.id,tr:x.tr,sets:fillW(x.id,mkSets(+x.sets||3),x.kg,x.tr),uni:x.uni??lastUni(x.id)})),r.id)},
+  again:b=>{const w=S.workouts.find(w=>w.id===b.dataset.id);closeM();if(w)startW(w.name,w.ex.map(x=>({id:x.id,sets:fillW(x.id,mkSets(x.sets.length)),uni:!!x.uni})),w.rid)},
   pick:b=>{pickFor=b.dataset.for;picked=[];pq='';pm='Alle';pickM()},
   pickT:b=>{const id=b.dataset.id;
     if(pickFor==='replace'){const x=S.active.ex[pickIdx];x.id=id;x.sets=mkSets(x.sets.length||3);delete x.tr;saveActive();closeM();render();return}
     if(pickFor==='rreplace'){editR.ex[pickIdx].id=id;rEdit();return}
     const i=picked.indexOf(id);i<0?picked.push(id):picked.splice(i,1);$('#picklist').innerHTML=libList(pq,pm,1);$('[data-act=pickOk]').textContent=picked.length?picked.length+' hinzufügen':'Übungen antippen'},
   pmf:b=>{pm=b.dataset.m;document.querySelectorAll('[data-act=pmf]').forEach(c=>c.classList.toggle('on',c===b));$('#picklist').innerHTML=libList(pq,pm,1)},
-  pickOk:()=>{if(!picked.length)return;if(pickFor==='routine'){picked.forEach(id=>editR.ex.push({id,sets:3,tr:'wb'.includes(EXM[id]?.t)?10:''}));rEdit()}else{picked.forEach(id=>S.active.ex.push({id,sets:fillW(id,mkSets(3))}));saveActive();closeM();render();scrollTo(0,document.body.scrollHeight)}},
+  pickOk:()=>{if(!picked.length)return;if(pickFor==='routine'){picked.forEach(id=>editR.ex.push({id,sets:3,tr:'wb'.includes(EXM[id]?.t)?10:''}));rEdit()}else{picked.forEach(id=>S.active.ex.push({id,sets:fillW(id,mkSets(3)),uni:lastUni(id)}));saveActive();closeM();render();scrollTo(0,document.body.scrollHeight)}},
   stype:b=>{const i=+b.dataset.i,j=+b.dataset.j;openM(head('Satz '+(j+1))+[['n','Normaler Satz'],['w','Aufwärmsatz (A)'],['d','Drop-Satz (D)'],['f','Bis Versagen (V)']].map(([k,l])=>`<button class="li" data-act="stset" data-i="${i}" data-j="${j}" data-k="${k}"><div><b>${l}</b></div></button>`).join('')+`<button class="btn dang wide" data-act="sdel" data-i="${i}" data-j="${j}">Satz löschen</button>`)},
   stset:b=>{S.active.ex[b.dataset.i].sets[b.dataset.j].t=b.dataset.k;saveActive();closeM();render()},
   sdel:b=>{S.active.ex[b.dataset.i].sets.splice(+b.dataset.j,1);saveActive();closeM();render()},
@@ -1086,9 +1088,11 @@ const A={
       if(s.a===''&&s.b===''){toast('Erst Werte eintragen');return}if(e.t==='w'&&s.a==='')s.a=0;
       s.done=true;try{actx=actx||new AudioContext();actx.resume()}catch(er){}if(e.t!=='c')restEnd=Date.now()+(+S.settings.rest||90)*1000}
     else s.done=false;saveActive();render()},
+  uni:b=>{const x=S.active.ex[b.dataset.i];x.uni=!x.uni;saveActive();render()},
+  runi:b=>{const x=editR.ex[b.dataset.i];x.uni=!(x.uni??UNI.test(EXM[x.id]?.n||''));rEdit()},
   stp:b=>{const x=S.active.ex[b.dataset.i],s=x.sets[b.dataset.j],f=b.dataset.f,d=+b.dataset.d,el=$('#s'+b.dataset.i+'_'+b.dataset.j+f);
     let cur=s[f]===''||s[f]==null?(+el.placeholder||0):+s[f];cur=Math.max(0,Math.round((cur+d)*100)/100);s[f]=cur;el.value=cur;saveActive();
-    $('#wvol').textContent=fmt(vol({ex:S.active.ex.map(x=>({id:x.id,sets:x.sets.filter(s=>s.done)}))}))},
+    $('#wvol').textContent=fmt(vol({ex:S.active.ex.map(x=>({id:x.id,uni:x.uni,sets:x.sets.filter(s=>s.done)}))}))},
   rest:b=>{const d=+b.dataset.d;restEnd=d?Math.max(Date.now()+1000,restEnd+d*1000):0;tick()},
   exmenu:b=>{const i=+b.dataset.i,x=S.active.ex[i];openM(head(esc(EXM[x.id]?.n||'Übung'))+`<button class="li" data-act="exrep" data-i="${i}"><div><b>Übung ersetzen</b></div></button><button class="li" data-act="exnote" data-i="${i}"><div><b>Notiz hinzufügen</b></div></button><button class="li" data-act="exmv" data-i="${i}" data-d="-1"><div><b>Nach oben</b></div></button><button class="li" data-act="exmv" data-i="${i}" data-d="1"><div><b>Nach unten</b></div></button><button class="li" data-act="exinfo" data-id="${esc(x.id)}"><div><b>Verlauf und Rekorde</b></div></button><button class="btn dang wide" data-act="exrm" data-i="${i}">Übung entfernen</button>`)},
   exrep:b=>{pickFor='replace';pickIdx=+b.dataset.i;pq='';pm='Alle';pickM()},
@@ -1098,7 +1102,7 @@ const A={
   cancelW:()=>ask('Das laufende Training wird gelöscht.','Verwerfen',()=>{S.active=null;restEnd=0;putMeta('active',0);go('home')}),
   finishW,exinfo:b=>exInfo(b.dataset.id),wdet:b=>wDet(b.dataset.id),
   delW:b=>ask('Dieses Training endgültig löschen?','Löschen',()=>{S.workouts=S.workouts.filter(w=>w.id!==b.dataset.id);del('workouts',b.dataset.id);render()}),
-  w2r:b=>{const w=S.workouts.find(w=>w.id===b.dataset.id);if(!w)return;editR={id:gid(),isNew:true,name:w.name,plan:'',days:[],ex:w.ex.map(x=>({id:x.id,sets:x.sets.length,tr:x.sets[0]?.b??''}))};rEdit()},
+  w2r:b=>{const w=S.workouts.find(w=>w.id===b.dataset.id);if(!w)return;editR={id:gid(),isNew:true,name:w.name,plan:'',days:[],ex:w.ex.map(x=>({id:x.id,sets:x.sets.length,tr:x.sets[0]?.b??'',uni:!!x.uni}))};rEdit()},
   mf:b=>{libM=b.dataset.m;render()},
   newR:()=>{editR={id:gid(),isNew:true,name:'',plan:'',days:[],ex:[]};rEdit()},
   editR:b=>{const r=S.routines.find(r=>r.id===b.dataset.id);if(r){editR=clone(r);editR.days=editR.days||[];rEdit()}},
@@ -1150,7 +1154,7 @@ function onNext(){const pf=ON.pf,st=ON.step;
 function fgCalc(){const f=$('#fgform');if(!f)return;const x=S.foods.concat(FOODS).find(y=>y.id===f.dataset.id),g=+$('#fg_g').value||0;$('#fgres').textContent=`${fint(x.kcal*g/100)} kcal · ${fmt(x.p*g/100)} g Eiweiß · ${fmt(x.c*g/100)} g KH · ${fmt(x.f*g/100)} g Fett`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b)}});
 document.addEventListener('input',e=>{const t=e.target,k=t.dataset.in;if(!k)return;const v=t.value===''?'':+t.value;
-  if(k==='sa'||k==='sb'){S.active.ex[t.dataset.i].sets[t.dataset.j][k==='sa'?'a':'b']=v;saveActive();$('#wvol').textContent=fmt(vol({ex:S.active.ex.map(x=>({id:x.id,sets:x.sets.filter(s=>s.done)}))}))}
+  if(k==='sa'||k==='sb'){S.active.ex[t.dataset.i].sets[t.dataset.j][k==='sa'?'a':'b']=v;saveActive();$('#wvol').textContent=fmt(vol({ex:S.active.ex.map(x=>({id:x.id,uni:x.uni,sets:x.sets.filter(s=>s.done)}))}))}
   else if(k==='wname'){S.active.name=t.value;saveActive()}else if(k==='wnote'){S.active.note=t.value;saveActive()}else if(k==='xnote'){S.active.ex[t.dataset.i].note=t.value;saveActive()}
   else if(k==='q'){libQ=t.value;$('#liblist').innerHTML=libList(libQ,libM)}else if(k==='pq'){pq=t.value;$('#picklist').innerHTML=libList(pq,pm,1)}
   else if(k==='fq'){fq=t.value;$('#flist').innerHTML=foodList()}else if(k==='fg')fgCalc();
