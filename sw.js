@@ -1,6 +1,6 @@
 // Service Worker: hält die App offline verfügbar.
 // Nach Änderungen an der App die Versionsnummer erhöhen.
-const CACHE = 'fitness-v2';
+const CACHE = 'fitness-v5';
 const CORE = ['./', './index.html', './manifest.json', './firebase-config.js', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const EXTERN = ['www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
