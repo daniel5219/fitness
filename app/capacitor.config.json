@@ -2,5 +2,9 @@
   "appId": "at.daniel5219.fitness",
   "appName": "Fitness",
   "webDir": "www",
+  "server": {
+    "url": "https://daniel5219.github.io/fitness/",
+    "errorPath": "offline.html"
+  },
   "android": { "backgroundColor": "#121316" }
 }

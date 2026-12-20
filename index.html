@@ -1181,7 +1181,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,val=i
 
 if(S.active)view='workout';
 render();initDb();
-if('serviceWorker' in navigator&&!window.Capacitor){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl&&!S.active){rl=true;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}
+if('serviceWorker' in navigator&&location.hostname!=='localhost'){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl&&!S.active){rl=true;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}
 }
 </script>
 </body>
