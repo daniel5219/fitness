@@ -703,8 +703,9 @@ function rHome(){
   const short=n=>n.length>9?n.slice(0,8)+'…':n;
   const cmp=(l,a,b,u,f=fint)=>{const d=a-b;return `<div class="kpi"><span>${l}</span><b>${f(a)}${u}</b><small class="${d>0?'up':d<0?'down':'mut'}">${d===0?'= Vorwoche':(d>0?'+':'−')+f(Math.abs(d))+u}</small></div>`};
   return `<section class="pad"><p class="mut" style="margin:6px 0 0">${new Date().toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'long'})}</p><h1>Deine Woche</h1>
-  <div class="card"><div class="wk7">${WD.map((d,i)=>{const p=plan(i);return `<div class="${i===td?'now':''} ${done.has(i)?'on':''} ${p.length?'pl':''}"><b>${d}</b><i></i><span>${p.length?esc(short(p[0].name)):'Ruhe'}</span></div>`}).join('')}</div></div>
+  <div class="card"><div class="wk7">${WD.map((d,i)=>{const p=flex()?[]:plan(i),dw=thisW.find(w=>wd(new Date(w.start))===i);return `<div class="${i===td?'now':''} ${done.has(i)?'on':''} ${p.length?'pl':''}"><b>${d}</b><i></i><span>${flex()?(dw?esc(short(dw.name)):'–'):p.length?esc(short(p[0].name)):'Ruhe'}</span></div>`}).join('')}</div></div>
   ${S.active?`<div class="today"><span>Training läuft</span><h3>${esc(S.active.name)}</h3><button class="btn" data-act="goW">Fortsetzen</button></div>`:
+   flex()&&nextR()?(()=>{const r=nextR();return `<div class="today"><span>Als Nächstes · diese Woche ${thisW.length} von ${S.settings.goal}</span><h3>${esc(r.name)}</h3><span>${r.ex.length} Übungen · ca. ${Math.round(r.ex.reduce((t,x)=>t+(+x.sets||3),0)*2.5)} min</span><button class="btn" data-act="startR" data-id="${esc(r.id)}">Training starten</button></div>`})():
    todays.length?todays.map(r=>`<div class="today"><span>Heute${doneToday?' · schon trainiert':''}</span><h3>${esc(r.name)}</h3><span>${r.ex.length} Übungen · ca. ${Math.round(r.ex.reduce((t,x)=>t+(+x.sets||3),0)*2.5)} min</span><button class="btn" data-act="startR" data-id="${esc(r.id)}">Training starten</button></div>`).join(''):
    `<div class="card"><h3>Heute: Ruhetag</h3><span class="mut">${nx?`Nächstes Training: ${WD[nx[0]]} – ${esc(nx[1].name)}`:'Kein Training im Plan'}</span></div>`}
   <div class="card ready" data-act="go" data-v="food" style="cursor:pointer">${ring(f.kcal,S.settings.kcal,'var(--acc)',fint(f.kcal),'kcal')}
@@ -717,8 +718,11 @@ function rTrain(){
   let c='';
   if(trTab==='plans'){const rc=r=>`<div class="rt"><div><b>${esc(r.name)}</b><span class="cl">${r.ex.map(x=>esc(EXM[x.id]?.n||'?')).join(', ')}</span></div><button class="ic" data-act="editR" data-id="${esc(r.id)}" aria-label="Bearbeiten">✎</button><button class="btn pri sm" data-act="startR" data-id="${esc(r.id)}">Start</button></div>`;
     const td=wd(new Date()),other=S.routines.filter(r=>!(r.days||[]).length);
-    c=`<h2>Dein Wochenplan</h2>${WD.map((d,i)=>{const L=S.routines.filter(r=>(r.days||[]).includes(i));return `<p class="gl" style="margin-top:14px;${i===td?'color:var(--ink)':''}">${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][i]}${i===td?' · heute':''}</p>${L.length?L.map(rc).join(''):'<p class="mut" style="margin:6px 4px 0;font-size:14px">Ruhetag</p>'}`}).join('')}
+    if(flex()){const nx=nextR(),rot=rotation();c=`<h2>Deine Trainings</h2><p class="mut" style="margin:0">Jede Woche anders · ${S.settings.goal}× pro Woche · der Reihe nach</p>${rot.map(r=>`${nx&&r.id===nx.id?'<p class="gl" style="color:var(--acc);margin-top:14px">Als Nächstes</p>':''}${rc(r)}`).join('')}
+    <div class="row2" style="margin-top:22px"><button class="btn" data-act="newR">Training hinzufügen</button><button class="btn" data-act="planSetup">Plan neu einrichten</button></div>`}
+    else c=`<h2>Dein Wochenplan</h2>${WD.map((d,i)=>{const L=S.routines.filter(r=>(r.days||[]).includes(i));return `<p class="gl" style="margin-top:14px;${i===td?'color:var(--ink)':''}">${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][i]}${i===td?' · heute':''}</p>${L.length?L.map(rc).join(''):'<p class="mut" style="margin:6px 4px 0;font-size:14px">Ruhetag</p>'}`}).join('')}
     ${other.length?`<h2>Weitere Trainings</h2>${other.map(rc).join('')}`:''}
+    <p class="mut" style="font-size:14px;margin-top:18px">Lieber jede Woche anders? → Plan neu einrichten → „Jede Woche anders“.</p>
     <div class="row2" style="margin-top:22px"><button class="btn" data-act="newR">Training hinzufügen</button><button class="btn" data-act="planSetup">Plan neu einrichten</button></div>`}
   else c=`<input id="q" data-in="q" type="search" placeholder="${allEx().length} Übungen durchsuchen" value="${esc(libQ)}" aria-label="Übung suchen" style="margin-top:14px">
     <div class="chips">${MUS.map(m=>`<button class="chip ${m===libM?'on':''}" data-act="mf" data-m="${m}">${m}</button>`).join('')}</div>
@@ -858,29 +862,36 @@ function rAuth(){const reg=authMode==='reg';
 const PTYPES=[['full','Ganzkörper'],['upper','Oberkörper'],['lower','Unterkörper'],['push','Push'],['pull','Pull'],['legs','Beine'],['chest_tri','Brust & Trizeps'],['back_bi','Rücken & Bizeps'],['sh_arms','Schultern & Arme'],['legs_glute','Beine & Po'],['core','Bauch & Core'],['run','Laufen'],['hyrox','Hyrox']];
 const PDEF={1:['full'],2:['full','full'],3:['full','full','full'],4:['upper','lower','upper','lower'],5:['push','pull','legs','upper','lower'],6:['push','pull','legs','push','pull','legs'],7:['push','pull','legs','run','push','pull','legs']};
 let PS=null,planEdit=false;
+const flex=()=>S.settings.planMode==='flex';
+const rotation=()=>S.routines.filter(r=>!(r.days||[]).length).sort((a,b)=>(a.ord??99)-(b.ord??99));
+function nextR(){const L=rotation();if(!L.length)return null;const last=sorted().find(w=>L.some(r=>r.id===w.rid));if(!last)return L[0];const i=L.findIndex(r=>r.id===last.rid);return L[(i+1)%L.length]}
 function buildType(t,eq,v){if(t==='run')return[{id:'laufen',sets:1,tr:''}];if(t==='hyrox')return TPL[9][1].map(([en,s,r])=>({id:slug(en),sets:s,tr:r}));
   const SX={...SESS,chest_tri:['ph','ph','pv','ph','tr','tr'],back_bi:['rv','rh','rh','sh','bi','bi'],sh_arms:['pv','sh','sh','bi','tr','bi'],legs_glute:['sq','hi','la','hi','la','sq'],core:['co','co','co','co']};
   const P=POOL[eq],ex=[],used=new Set(),cnt={},n=t==='core'?4:6;
   for(const slot of SX[t]){if(ex.length>=n)break;const pool=P[slot];if(!pool)continue;const k=(cnt[slot]=(cnt[slot]||0)+1)-1;
     for(let i=0;i<pool.length;i++){const id=slug(pool[(k+v+i)%pool.length]);if(!used.has(id)&&EXM[id]){used.add(id);const e=EXM[id],big=ex.length<2&&t!=='core';ex.push({id,sets:big?4:3,tr:e.t==='t'?'':big?8:12});break}}}
   return ex}
-function rPlan(){if(!PS){PS={step:0,eq:'studio',days:[],types:{}}}const st=PS.step;let h='';
-  if(st===0)h=`<h1>Dein Trainingsplan</h1><p class="mut">An welchen Tagen willst du trainieren?</p>
-    <div class="pick5" style="grid-template-columns:repeat(7,minmax(0,1fr))">${WD.map((d,i)=>`<button class="${PS.days.includes(i)?'on':''}" data-act="psday" data-i="${i}">${d}</button>`).join('')}</div>
-    <p class="mut" style="margin:10px 0 0">${PS.days.length?PS.days.length+(PS.days.length===1?' Tag':' Tage')+' pro Woche':'Tipp: 3–4 Tage sind ein guter Start.'}</p>
+function rPlan(){if(!PS){PS={step:0,mode:S.settings.planMode||'fix',n:S.settings.goal||3,eq:'studio',days:[],types:{}}}const st=PS.step,fx=PS.mode==='flex';let h='';
+  if(st===0)h=`<h1>Dein Trainingsplan</h1><p class="mut">Wie willst du trainieren?</p>
+    <div class="opts"><button class="opt ${fx?'':'on'}" data-act="psmode" data-v="fix"><b>Feste Tage</b><span>Jede Woche an den gleichen Tagen, z. B. Mo Push, Mi Pull</span></button>
+    <button class="opt ${fx?'on':''}" data-act="psmode" data-v="flex"><b>Jede Woche anders</b><span>Du trainierst, wann es passt – die App sagt dir, was als Nächstes dran ist</span></button></div>
+    ${fx?`<p class="mut" style="margin:22px 0 8px">Wie oft trainierst du pro Woche?</p><div class="pick5" style="grid-template-columns:repeat(7,minmax(0,1fr))">${[1,2,3,4,5,6,7].map(n=>`<button class="${PS.n===n?'on':''}" data-act="psn" data-v="${n}">${n}</button>`).join('')}</div>`:
+    `<p class="mut" style="margin:22px 0 8px">An welchen Tagen?</p><div class="pick5" style="grid-template-columns:repeat(7,minmax(0,1fr))">${WD.map((d,i)=>`<button class="${PS.days.includes(i)?'on':''}" data-act="psday" data-i="${i}">${d}</button>`).join('')}</div>
+    <p class="mut" style="margin:10px 0 0">${PS.days.length?PS.days.length+(PS.days.length===1?' Tag':' Tage')+' pro Woche':'Tipp: 3–4 Tage sind ein guter Start.'}</p>`}
     <p class="mut" style="margin:22px 0 8px">Wo trainierst du?</p><div class="opts">${[['studio','Fitnessstudio','Alle Geräte und Maschinen'],['kh','Zuhause mit Kurzhanteln',''],['kg','Ohne Geräte','Nur Körpergewicht']].map(([v,t,d])=>`<button class="opt ${PS.eq===v?'on':''}" data-act="pseq" data-v="${v}"><b>${t}</b>${d?`<span>${d}</span>`:''}</button>`).join('')}</div>`;
-  if(st===1){const D=PS.days.slice().sort();D.forEach((i,j)=>{if(!PS.types[i])PS.types[i]=PDEF[D.length][j]});
-    h=`<h1>Was machst du wann?</h1><p class="mut">Wähl für jeden Tag ein Training. Übungen, Sätze und Gewicht kannst du danach anpassen.</p>
-    <div class="form" style="grid-template-columns:1fr">${D.map(i=>`<label>${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][i]}<select id="ps_t${i}" data-in="pst" data-i="${i}">${PTYPES.map(([v,l])=>`<option value="${v}" ${PS.types[i]===v?'selected':''}>${l}</option>`).join('')}</select></label>`).join('')}</div>`}
+  if(st===1){const D=fx?Array.from({length:PS.n},(_,j)=>j):PS.days.slice().sort();D.forEach((i,j)=>{if(!PS.types[i])PS.types[i]=PDEF[D.length][j]});
+    h=`<h1>${fx?'Welche Trainings?':'Was machst du wann?'}</h1><p class="mut">${fx?'Die Trainings kommen der Reihe nach dran, egal an welchem Tag. Übungen, Sätze und Gewicht kannst du danach anpassen.':'Wähl für jeden Tag ein Training. Übungen, Sätze und Gewicht kannst du danach anpassen.'}</p>
+    <div class="form" style="grid-template-columns:1fr">${D.map(i=>`<label>${fx?'Training '+(i+1):['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][i]}<select id="ps_t${i}" data-in="pst" data-i="${i}">${PTYPES.map(([v,l])=>`<option value="${v}" ${PS.types[i]===v?'selected':''}>${l}</option>`).join('')}</select></label>`).join('')}</div>`}
   return `<section class="onb"><div class="prog"><i style="width:${(st+1)/2*100}%"></i></div>${h}
   <div class="nav2"><button class="btn" data-act="psback" ${st||(planEdit&&S.routines.length)?'':'style="visibility:hidden"'}>${st?'Zurück':'Abbrechen'}</button><button class="btn pri" data-act="psnext">${st?'Plan erstellen':'Weiter'}</button></div></section>`}
-function planNext(){if(PS.step===0){if(!PS.days.length){toast('Wähl mindestens einen Tag');return}PS.step=1;render();scrollTo(0,0);return}
+function planNext(){const fx=PS.mode==='flex';if(PS.step===0){if(!fx&&!PS.days.length){toast('Wähl mindestens einen Tag');return}PS.step=1;render();scrollTo(0,0);return}
   S.routines.forEach(r=>del('routines',r.id));S.routines=[];const seen={};
-  PS.days.slice().sort().forEach(i=>{const t=PS.types[i]||'full',v=(seen[t]=(seen[t]||0)+1)-1,nm=PTYPES.find(p=>p[0]===t)[1]+(v?' '+'ABCDEFG'[v]:'');
-    const o={id:gid(),name:nm,plan:'Mein Plan',days:[i],ex:buildType(t,PS.eq,v)};
+  const keys=fx?Array.from({length:PS.n},(_,j)=>j):PS.days.slice().sort();
+  keys.forEach((i,j)=>{const t=PS.types[i]||'full',v=(seen[t]=(seen[t]||0)+1)-1,nm=PTYPES.find(p=>p[0]===t)[1]+(v?' '+'ABCDEFG'[v]:'');
+    const o={id:gid(),name:nm,plan:'Mein Plan',days:fx?[]:[i],ord:j,ex:buildType(t,PS.eq,v)};
     if(v===1){const first=S.routines.find(r=>r.name===PTYPES.find(p=>p[0]===t)[1]);if(first)first.name+=' A',put('routines',first)}
     S.routines.push(o);put('routines',o)});
-  S.settings.goal=PS.days.length;putMeta('settings');PS=null;planEdit=false;view='train';trTab='plans';render();toast('Dein Plan ist fertig')}
+  S.settings.goal=fx?PS.n:PS.days.length;S.settings.planMode=PS.mode;putMeta('settings');PS=null;planEdit=false;view='train';trTab='plans';render();toast('Dein Plan ist fertig')}
 function rOnb(){if(!ON)ON={step:0,pf:{name:'',sex:'',birth:'',height:'',weight:'',act:1.55,goal:'',days:3,...(S.settings.profile||{})}};const pf=ON.pf,st=ON.step,N=4;
   const opt=(k,v,t,d)=>`<button class="opt ${String(pf[k])===String(v)?'on':''}" data-act="onset" data-k="${k}" data-v="${v}"><b>${t}</b>${d?`<span>${d}</span>`:''}</button>`;
   let h='';
@@ -948,7 +959,7 @@ function finishW(){const a=S.active,done=a.ex.reduce((t,x)=>t+x.sets.filter(s=>s
 function pickM(){openM(head(pickFor==='replace'||pickFor==='rreplace'?'Übung ersetzen':'Übung hinzufügen')+`<input id="pq" data-in="pq" type="search" placeholder="Übung suchen" value="${esc(pq)}" aria-label="Übung suchen"><div class="chips">${MUS.map(m=>`<button class="chip ${m===pm?'on':''}" data-act="pmf" data-m="${m}">${m}</button>`).join('')}</div><div id="picklist">${libList(pq,pm,1)}</div>${pickFor==='replace'||pickFor==='rreplace'?'':`<div style="position:sticky;bottom:0;background:var(--bg);padding-top:10px"><button class="btn pri wide" data-act="pickOk" style="margin:0">${picked.length?picked.length+' hinzufügen':'Übungen antippen'}</button></div>`}`)}
 function rEdit(){const r=editR,plans=[...new Set(S.routines.map(x=>x.plan).filter(Boolean))];
   openM(head(r.isNew?'Neue Routine':'Routine bearbeiten')+`<div class="form"><label class="full">Name<input id="rname" data-in="rname" value="${esc(r.name)}" placeholder="z. B. Push-Tag"></label><label class="full">Plan (Gruppe)<input id="rplan" data-in="rplan" list="plans" value="${esc(r.plan||'')}" placeholder="z. B. Push Pull Legs"><datalist id="plans">${plans.map(p=>`<option value="${esc(p)}">`).join('')}</datalist></label></div>
-  <p class="mut" style="margin:12px 0 6px">Trainingstage</p><div class="pick5" style="grid-template-columns:repeat(7,minmax(0,1fr))">${WD.map((d,i)=>`<button class="${(r.days||[]).includes(i)?'on':''}" data-act="rday" data-i="${i}">${d}</button>`).join('')}</div>
+  ${flex()?'':`<p class="mut" style="margin:12px 0 6px">Trainingstage</p><div class="pick5" style="grid-template-columns:repeat(7,minmax(0,1fr))">${WD.map((d,i)=>`<button class="${(r.days||[]).includes(i)?'on':''}" data-act="rday" data-i="${i}">${d}</button>`).join('')}</div>`}
   ${r.ex.map((x,i)=>`<div class="rt"><div><b>${esc(EXM[x.id]?.n||'?')}</b><span><label>Sätze <input id="rs${i}" data-in="rs" data-i="${i}" type="number" inputmode="numeric" value="${esc(x.sets)}" style="width:60px;padding:6px"></label> <label>Wdh <input id="rr${i}" data-in="rr" data-i="${i}" type="number" inputmode="numeric" value="${esc(x.tr??'')}" style="width:60px;padding:6px"></label>${'wb'.includes(EXM[x.id]?.t)?` <label>kg <input id="rk${i}" data-in="rk" data-i="${i}" type="number" inputmode="decimal" step="0.5" value="${esc(x.kg??'')}" placeholder="–" style="width:68px;padding:6px"></label>`:''}</span></div><button class="ic" data-act="rmv" data-i="${i}" aria-label="Nach oben">↑</button><button class="ic" data-act="rrep" data-i="${i}" aria-label="Ersetzen">⇄</button><button class="ic" data-act="rdel" data-i="${i}" aria-label="Entfernen">✕</button></div>`).join('')}
   <button class="btn wide" data-act="pick" data-for="routine">Übung hinzufügen</button><div class="row2">${r.isNew?'<button class="btn" data-act="close">Abbrechen</button>':'<button class="btn dang" data-act="delR">Löschen</button>'}<button class="btn pri" data-act="saveR">Speichern</button></div>`)}
 
@@ -1049,6 +1060,7 @@ const A={
   planSetup:()=>ask('Dein aktueller Plan wird ersetzt. Bisherige Trainings im Verlauf bleiben.','Neu einrichten',()=>{PS=null;planEdit=true;render();scrollTo(0,0)}),
   psday:b=>{const i=+b.dataset.i,k=PS.days.indexOf(i);k<0?PS.days.push(i):PS.days.splice(k,1);PS.types={};render()},
   pseq:b=>{PS.eq=b.dataset.v;render()},psnext:planNext,
+  psmode:b=>{PS.mode=b.dataset.v;PS.types={};render()},psn:b=>{PS.n=+b.dataset.v;PS.types={};render()},
   psback:()=>{if(PS.step>0){PS.step--;render()}else{PS=null;planEdit=false;render()}},
   restc:b=>{const L=[60,90,120,180,240],i=L.indexOf(+S.settings.rest);S.settings.rest=L[(i+1)%L.length];putMeta('settings');b.textContent='Pause '+S.settings.rest+' s'},
   nutGoals:()=>{const st=S.settings,fi=(k,l)=>`<label>${l}<input id="ng_${k}" type="number" inputmode="numeric" value="${esc(st[k])}"></label>`;openM(head('Ernährungsziele')+`<form id="ngform" class="form">${fi('kcal','Kalorien (kcal)')}${fi('p','Eiweiß (g)')}${fi('c','Kohlenhydrate (g)')}${fi('f','Fett (g)')}${fi('water','Wasser (ml)')}<button type="button" class="btn full" data-act="ngcalc">Aus meinen Daten berechnen</button><button class="btn pri full">Speichern</button></form>`)},
@@ -1095,7 +1107,7 @@ const A={
   rrep:b=>{pickFor='rreplace';pickIdx=+b.dataset.i;pq='';pm='Alle';pickM()},
   rmv:b=>{const i=+b.dataset.i;if(i>0){const E=editR.ex;[E[i-1],E[i]]=[E[i],E[i-1]];rEdit()}},
   saveR:()=>{const r=editR;if(!r.name.trim()){toast('Bitte einen Namen eingeben');return}if(!r.ex.length){toast('Mindestens eine Übung hinzufügen');return}
-    const o={id:r.id,name:r.name.trim(),plan:(r.plan||'').trim(),days:r.days||[],ex:r.ex};const k=S.routines.findIndex(x=>x.id===o.id);k<0?S.routines.push(o):S.routines[k]=o;put('routines',o);closeM();editR=null;render()},
+    const o={id:r.id,name:r.name.trim(),plan:(r.plan||'').trim(),days:r.days||[],ord:r.ord??S.routines.length,ex:r.ex};const k=S.routines.findIndex(x=>x.id===o.id);k<0?S.routines.push(o):S.routines[k]=o;put('routines',o);closeM();editR=null;render()},
   delR:()=>ask('Routine löschen?','Löschen',()=>{S.routines=S.routines.filter(r=>r.id!==editR.id);del('routines',editR.id);editR=null;render()}),
   tpl:()=>openM(head('Vorlagen')+`<p class="mut">Fügt die Routinen als Plan mit Trainingstagen hinzu. Danach frei anpassbar.</p>`+TPLG.map(([n,ix],g)=>`<div class="rt"><div><b>${n}</b><span>${ix.map(i=>TPL[i][0]).join(' · ')}</span></div><button class="btn pri sm" data-act="tplAdd" data-g="${g}">Hinzufügen</button></div>`).join('')),
   tplAdd:b=>{const[gn,ix,dd]=TPLG[b.dataset.g];ix.forEach((i,j)=>{const[n,L]=TPL[i];const o={id:gid(),name:n,plan:gn,days:dd[j]||[],ex:L.map(([en,s,r])=>({id:slug(en),sets:s,tr:r})).filter(x=>EXM[x.id])};S.routines.push(o);put('routines',o)});closeM();toast('Plan hinzugefügt');render()},
