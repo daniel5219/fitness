@@ -416,7 +416,7 @@ Seilspringen|Cardio|Seil|t
 HIIT|Cardio|Körpergewicht|t`;
 const EX=RAW.trim().split('\n').map(l=>{const[n,m,e,t]=l.split('|');return{id:slug(n),n,m,e,t}});
 const MUS=['Alle','Brust','Rücken','Schultern','Bizeps','Trizeps','Beine','Beinbeuger','Gesäß','Waden','Bauch','Unterarme','Ganzkörper','Hyrox','Cardio'];
-const STEP={w:[2.5,1],b:[2.5,1],t:[5,0],c:[0.5,1]};
+const STEP={w:[1.25,1],b:[1.25,1],t:[5,0],c:[0.5,1]};
 const LBL={w:['kg','Wdh'],b:['+kg','Wdh'],t:['Sek',''],c:['km','Min']};
 
 // Lebensmittel pro 100 g: kcal|Eiweiß|Kohlenhydrate|Fett|Portion g (Richtwerte)
@@ -707,7 +707,7 @@ function rHome(){
   ${S.active?`<div class="today"><span>Training läuft</span><h3>${esc(S.active.name)}</h3><button class="btn" data-act="goW">Fortsetzen</button></div>`:
    flex()&&nextR()?(()=>{const r=nextR();return `<div class="today"><span>Als Nächstes · diese Woche ${thisW.length} von ${S.settings.goal}</span><h3>${esc(r.name)}</h3><span>${r.ex.length} Übungen · ca. ${Math.round(r.ex.reduce((t,x)=>t+(+x.sets||3),0)*2.5)} min</span><button class="btn" data-act="startR" data-id="${esc(r.id)}">Training starten</button></div>`})():
    todays.length?todays.map(r=>`<div class="today"><span>Heute${doneToday?' · schon trainiert':''}</span><h3>${esc(r.name)}</h3><span>${r.ex.length} Übungen · ca. ${Math.round(r.ex.reduce((t,x)=>t+(+x.sets||3),0)*2.5)} min</span><button class="btn" data-act="startR" data-id="${esc(r.id)}">Training starten</button></div>`).join(''):
-   `<div class="card"><h3>Heute: Ruhetag</h3><span class="mut">${nx?`Nächstes Training: ${WD[nx[0]]} – ${esc(nx[1].name)}`:'Kein Training im Plan'}</span></div>`}
+   nx?`<div class="today"><span>Heute Ruhetag · nächstes laut Plan: ${WD[nx[0]]}</span><h3>${esc(nx[1].name)}</h3><span>${nx[1].ex.length} Übungen · ca. ${Math.round(nx[1].ex.reduce((t,x)=>t+(+x.sets||3),0)*2.5)} min</span><button class="btn" data-act="startR" data-id="${esc(nx[1].id)}">Training starten</button></div>`:''}
   <div class="card ready" data-act="go" data-v="food" style="cursor:pointer">${ring(f.kcal,S.settings.kcal,'var(--acc)',fint(f.kcal),'kcal')}
    <div style="flex:1"><h3>Ernährung heute</h3><span class="mut">${fint(f.p)} / ${S.settings.p} g Eiweiß · ${fmt(water/1000)} / ${fmt(S.settings.water/1000)} l Wasser</span>
    <div class="row2" style="margin-top:8px"><button class="btn sm" data-act="water" data-ml="250">+ 250 ml</button><button class="btn sm" data-act="foodAdd" data-m="${h<11?'b':h<15?'l':h<21?'d':'s'}">+ Essen</button></div></div></div>
