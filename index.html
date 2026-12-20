@@ -315,10 +315,19 @@ SZ-Curls|Bizeps|SZ-Stange|w
 Kurzhantel-Curls|Bizeps|Kurzhantel|w
 Hammer Curls|Bizeps|Kurzhantel|w
 Konzentrationscurls|Bizeps|Kurzhantel|w
-Scottcurls|Bizeps|SZ-Stange|w
+Scottcurls|Bizeps|SZ-Stange|w|preacher curls
 Schrägbank-Curls|Bizeps|Kurzhantel|w
-Spider Curls|Bizeps|Kurzhantel|w
+Spider Curls|Bizeps|Kurzhantel|w|spider curl
 Kabelcurls|Bizeps|Kabelzug|w
+Bayesian Curls|Bizeps|Kabelzug|w|bayesian cable curl einarmig hinter dem körper
+Einarmige Kabelcurls|Bizeps|Kabelzug|w|single arm cable curl
+Kabel-Hammer-Curls (Seil)|Bizeps|Kabelzug|w|rope hammer curl
+Preacher Curls (Kurzhantel)|Bizeps|Kurzhantel|w|scottcurls einarmig
+Drag Curls|Bizeps|Langhantel|w
+Zottman Curls|Bizeps|Kurzhantel|w
+Incline Hammer Curls|Bizeps|Kurzhantel|w|schrägbank hammer
+Cross-Body Hammer Curls|Bizeps|Kurzhantel|w|crossbody
+21er Curls|Bizeps|SZ-Stange|w|21s
 Bizepsmaschine|Bizeps|Maschine|w
 Reverse Curls|Bizeps|SZ-Stange|w
 Enges Bankdrücken|Trizeps|Langhantel|w
@@ -414,7 +423,7 @@ Gehen|Cardio|Outdoor|c
 Wandern|Cardio|Outdoor|c
 Seilspringen|Cardio|Seil|t
 HIIT|Cardio|Körpergewicht|t`;
-const EX=RAW.trim().split('\n').map(l=>{const[n,m,e,t]=l.split('|');return{id:slug(n),n,m,e,t}});
+const EX=RAW.trim().split('\n').map(l=>{const[n,m,e,t,k]=l.split('|');return{id:slug(n),n,m,e,t,k:k||''}});
 const MUS=['Alle','Brust','Rücken','Schultern','Bizeps','Trizeps','Beine','Beinbeuger','Gesäß','Waden','Bauch','Unterarme','Ganzkörper','Hyrox','Cardio'];
 const STEP={w:[1.25,1],b:[1.25,1],t:[5,0],c:[0.5,1]};
 const LBL={w:['kg','Wdh'],b:['+kg','Wdh'],t:['Sek',''],c:['km','Min']};
@@ -647,7 +656,7 @@ function calcTargets(pf){const age=new Date().getFullYear()-(+pf.birth||2000),w=
 const sorted=()=>S.workouts.slice().sort((a,b)=>b.start-a.start);
 function prevSets(id,excl){for(const w of sorted()){if(w.id===excl)continue;const x=w.ex.find(x=>x.id===id);if(x)return x.sets}return[]}
 const vol=w=>w.ex.reduce((t,x)=>{const e=EXM[x.id];if(!e||e.t!=='w')return t;return t+(x.uni?2:1)*x.sets.reduce((s,q)=>s+(q.done!==false?(+q.a||0)*(+q.b||0):0),0)},0);
-const UNI=/einarmig|einbeinig|konzentrationscurls/i;
+const UNI=/einarmig|einbeinig|konzentrationscurls|bayesian|preacher curls \(kurzhantel\)/i;
 function lastUni(id){for(const w of sorted()){const x=w.ex.find(x=>x.id===id);if(x&&x.uni!=null)return !!x.uni}return UNI.test(EXM[id]?.n||'')}
 const nsets=w=>w.ex.reduce((t,x)=>t+x.sets.filter(q=>q.done!==false).length,0);
 const hours=()=>S.workouts.reduce((t,w)=>t+(w.end-w.start),0)/36e5;
@@ -731,7 +740,7 @@ function rTrain(){
     <div id="liblist">${libList(libQ,libM)}</div><button class="btn wide" data-act="newEx">Eigene Übung anlegen</button>`;
   return `<section class="pad"><h1>Training</h1>${seg('trt',trTab,[['plans','Pläne'],['lib','Übungen']])}${c}</section>`}
 function libList(q,m,pick){q=q.trim().toLowerCase();
-  const L=allEx().filter(e=>(m==='Alle'||e.m===m)&&(!q||(e.n+' '+e.m+' '+e.e).toLowerCase().includes(q))).sort((a,b)=>a.n.localeCompare(b.n,'de'));
+  const L=allEx().filter(e=>(m==='Alle'||e.m===m)&&(!q||(e.n+' '+e.m+' '+e.e+' '+(e.k||'')).toLowerCase().includes(q))).sort((a,b)=>a.n.localeCompare(b.n,'de'));
   const cnt={};S.workouts.forEach(w=>w.ex.forEach(x=>cnt[x.id]=(cnt[x.id]||0)+1));
   return L.length?L.map(e=>`<button class="li" data-act="${pick?'pickT':'exinfo'}" data-id="${esc(e.id)}"><div><b>${esc(e.n)}</b><span>${esc(e.m)} · ${esc(e.e)}${cnt[e.id]?' · '+cnt[e.id]+'× trainiert':''}</span></div>${pick&&picked.includes(e.id)?'<i>✓</i>':''}</button>`).join(''):`<p class="mut">Keine Übung gefunden.</p>`}
 
