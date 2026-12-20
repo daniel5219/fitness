@@ -1,0 +1,6 @@
+{
+  "appId": "at.daniel5219.fitness",
+  "appName": "Fitness",
+  "webDir": "www",
+  "android": { "backgroundColor": "#121316" }
+}
