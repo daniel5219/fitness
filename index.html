@@ -46,7 +46,7 @@ main{max-width:760px;margin:0 auto;padding-bottom:160px}
 .card{background:var(--card);border-radius:18px;padding:16px;margin-top:12px}
 .card h3{margin-bottom:4px}
 .seg{display:flex;gap:4px;background:var(--card);border-radius:14px;padding:4px;margin-top:14px}
-.seg button{flex:1;min-height:40px;border:0;border-radius:10px;background:none;font-weight:600;color:var(--mut);cursor:pointer}
+.seg button{flex:1;min-height:40px;min-width:0;border:0;border-radius:10px;background:none;font-weight:600;color:var(--mut);cursor:pointer}
 .seg button.on{background:var(--card2);color:var(--ink)}
 .chips{display:flex;gap:8px;padding:12px 0;overflow-x:auto}
 .chip{flex:none;min-height:38px;border-radius:999px;border:1px solid var(--line);background:transparent;padding:6px 14px;cursor:pointer;font-weight:500}
@@ -661,7 +661,7 @@ function bodyW(){const lw=S.body.slice().sort((a,b)=>a.date<b.date?1:-1).find(b=
 const vol=w=>{const bw=bodyW();return w.ex.reduce((t,x)=>{const e=EXM[x.id];if(!e)return t;
   const base=e.t==='w'?0:e.t==='b'?bw*(BWF[x.id]||0):null;if(base==null)return t;
   return t+(x.uni?2:1)*x.sets.reduce((s,q)=>s+(q.done!==false?(base+(+q.a||0))*(+q.b||0):0),0)},0)};
-function quickVol(a,b){const bw=bodyW(),ka=dkey(new Date(a)),kb=b?dkey(new Date(b)):'9999';return S.days.filter(d=>d.id>=ka&&d.id<kb).reduce((t,d)=>t+(+d.pu||0)*bw+(+d.pp||0)*bw*.65,0)}
+function quickVol(a,b){const bw=bodyW(),ka=dkey(new Date(a)),kb=b?dkey(new Date(b)):'9999';return S.days.filter(d=>d.id>=ka&&d.id<kb).reduce((t,d)=>t+(+d.pu||0)*bw+(+d.pp||0)*bw*.65+(+d.dp||0)*bw,0)}
 const UNI=/einarmig|einbeinig|konzentrationscurls|bayesian|preacher curls \(kurzhantel\)/i;
 function lastUni(id){for(const w of sorted()){const x=w.ex.find(x=>x.id===id);if(x&&x.uni!=null)return !!x.uni}return UNI.test(EXM[id]?.n||'')}
 const nsets=w=>w.ex.reduce((t,x)=>t+x.sets.filter(q=>q.done!==false).length,0);
@@ -682,7 +682,8 @@ function target(x){const e=EXM[x.id];if(!e)return'';const prev=prevSets(x.id,S.a
   if(e.t==='b')return `Ziel heute: ${Math.max(...prev.map(s=>+s.b||0))+1} Wdh`;
   if(e.t==='t')return `Ziel heute: ${Math.max(...prev.map(s=>+s.a||0))+5} s`;
   return''}
-const BWX={pu:['klimmzuege','chin-ups-untergriff'],pp:['liegestuetze','diamond-liegestuetze']};
+const BWX={pu:['klimmzuege','chin-ups-untergriff'],pp:['liegestuetze','diamond-liegestuetze'],dp:['dips-trizeps','dips-brust','bankdips']};
+const QX=[['pu','Klimmzüge'],['pp','Liegestütze'],['dp','Dips']];let qsel='pu';
 function weekReps(w0,f){const a=w0,b=w0+7*864e5,ka=dkey(new Date(a)),kb=dkey(new Date(b));
   const t=S.workouts.filter(w=>w.start>=a&&w.start<b).reduce((t,w)=>t+w.ex.filter(x=>BWX[f].includes(x.id)).reduce((u,x)=>u+x.sets.reduce((v,q)=>v+(q.done!==false?(+q.b||0):0),0),0),0);
   return t+S.days.filter(d=>d.id>=ka&&d.id<kb).reduce((s,d)=>s+(+d[f]||0),0)}
@@ -734,10 +735,10 @@ function rHome(){
    <div class="row2" style="margin-top:8px"><button class="btn sm" data-act="water" data-ml="250">+ 250 ml</button><button class="btn sm" data-act="foodAdd" data-m="${h<11?'b':h<15?'l':h<21?'d':'s'}">+ Essen</button></div></div></div>
   ${(()=>{const reps=(L,ids)=>L.reduce((t,w)=>t+w.ex.filter(x=>ids.includes(x.id)).reduce((u,x)=>u+x.sets.reduce((v,q)=>v+(q.done!==false?(+q.b||0):0),0),0),0);
     const K=['klimmzuege','chin-ups-untergriff'],P=['liegestuetze','diamond-liegestuetze'];
-    const tile=(l,f,ids)=>{const a=weekReps(w0,f),b=weekReps(w0-7*864e5,f),d=a-b;
-      return `<div class="kpi qk"><span>${l}</span><b>${fint(a)}</b><small class="${d>0?'up':d<0?'down':'mut'}">${d===0?'= Vorwoche':(d>0?'+':'−')+fint(Math.abs(d))+' zur Vorwoche'}</small>
-      <div class="qb"><button data-act="qadd" data-f="${f}" data-n="-5" aria-label="${l} minus 5">−</button><button data-act="qadd" data-f="${f}" data-n="5">+5</button><button data-act="qadd" data-f="${f}" data-n="10">+10</button></div></div>`};
-    return `<h2>Diese Woche</h2><div class="row2" style="margin-top:0">${tile('Klimmzüge','pu',K)}${tile('Liegestütze','pp',P)}</div>`})()}
+    const cur=QX.find(q=>q[0]===qsel)||QX[0],ca=weekReps(w0,cur[0]),cb=weekReps(w0-7*864e5,cur[0]),cd=ca-cb;
+    return `<h2>Diese Woche</h2><div class="card" style="margin-top:0"><div class="seg" style="margin-top:0">${QX.map(([f,l])=>`<button class="${f===cur[0]?'on':''}" data-act="qsel" data-f="${f}"><span style="display:block;font-size:13px">${l}</span><b style="font-size:18px">${fint(weekReps(w0,f))}</b></button>`).join('')}</div>
+    <div style="text-align:center;margin-top:14px"><b style="font:800 44px/1 Archivo,sans-serif">${fint(ca)}</b><div class="${cd>0?'up':cd<0?'down':'mut'}" style="font-size:14px;font-weight:600;margin-top:4px">${cur[1]} · ${cd===0?'gleich wie Vorwoche':(cd>0?'+':'−')+fint(Math.abs(cd))+' zur Vorwoche'}</div></div>
+    <div class="qb" style="grid-template-columns:52px minmax(0,1fr) minmax(0,1fr)"><button data-act="qadd" data-f="${cur[0]}" data-n="-5" aria-label="${cur[1]} minus 5">−5</button><button data-act="qadd" data-f="${cur[0]}" data-n="5">+5</button><button data-act="qadd" data-f="${cur[0]}" data-n="10">+10</button></div></div>`})()}
   <h2>Wochenvergleich</h2><div class="kpis">${cmp('Trainings',thisW.length,lastW.length,'')}${cmp('Tonnen',(thisW.reduce((t,w)=>t+vol(w),0)+quickVol(w0,w0+7*864e5))/1000,(lastW.reduce((t,w)=>t+vol(w),0)+quickVol(w0-7*864e5,w0))/1000,' t',fmt)}${cmp('Sätze',thisW.reduce((t,w)=>t+nsets(w),0),lastW.reduce((t,w)=>t+nsets(w),0),'')}</div>
   </section>`}
 // ---------- Training ----------
@@ -822,9 +823,9 @@ function rProg(){let c='';
     <h2>Trainings</h2>${bars(cnt,v=>v)}<h2>Tonnen</h2>${bars(vols,v=>fmt(v/1000)+'t')}
     <h2>Muskelbalance</h2><p class="mut">Sätze ${range==='w'?'der letzten 30 Tage':'im letzten Jahr'}${up+lo?` · Drücken : Ziehen = ${push} : ${pull} · Oberkörper : Beine = ${up} : ${lo}`:''}</p>
     ${ml.length?ml.map(([m,v])=>`<div class="hrow"><span>${esc(m)}</span><i style="width:${v/mm*100}%"></i><b>${v}</b></div>`).join(''):'<p class="mut">Noch keine Daten.</p>'}
-    <h2>Klimmzüge und Liegestütze</h2><p class="mut">Wiederholungen pro Woche (Montag bis Sonntag), aus Training und Schnell-Eingabe.</p>
-    <div class="scroll"><table><thead><tr><th>Woche</th><th>Klimmzüge</th><th>Liegestütze</th></tr></thead><tbody>${Array.from({length:12},(_,i)=>{const k=wk(wk(Date.now())-i*7*864e5+3*36e5),d=new Date(k),e=new Date(k+6*864e5);
-      return `<tr${i?'':' style="font-weight:700"'}><td>${i?d.getDate()+'.'+(d.getMonth()+1)+'. – '+e.getDate()+'.'+(e.getMonth()+1)+'.':'Diese Woche'}</td><td>${fint(weekReps(k,'pu'))}</td><td>${fint(weekReps(k,'pp'))}</td></tr>`}).join('')}</tbody></table></div>
+    <h2>Klimmzüge, Liegestütze, Dips</h2><p class="mut">Wiederholungen pro Woche (Montag bis Sonntag), aus Training und Schnell-Eingabe.</p>
+    <div class="scroll"><table><thead><tr><th>Woche</th><th>Klimmz.</th><th>Liegest.</th><th>Dips</th></tr></thead><tbody>${Array.from({length:12},(_,i)=>{const k=wk(wk(Date.now())-i*7*864e5+3*36e5),d=new Date(k),e=new Date(k+6*864e5);
+      return `<tr${i?'':' style="font-weight:700"'}><td>${i?d.getDate()+'.'+(d.getMonth()+1)+'. – '+e.getDate()+'.'+(e.getMonth()+1)+'.':'Diese Woche'}</td><td>${fint(weekReps(k,'pu'))}</td><td>${fint(weekReps(k,'pp'))}</td><td>${fint(weekReps(k,'dp'))}</td></tr>`}).join('')}</tbody></table></div>
     <h2>Rekorde</h2>${weekPR.length?`<p><b class="up">${weekPR.length} neue Rekorde diese Woche</b></p>`:''}<p class="mut">Geschätztes 1RM nach Epley aus Sätzen bis 12 Wiederholungen.</p>
     ${prs.length?`<div class="scroll"><table><thead><tr><th>Übung</th><th>1RM</th><th>Bester Satz</th></tr></thead><tbody>${prs.map(p=>`<tr data-act="exinfo" data-id="${esc(p.id)}" style="cursor:pointer"><td>${esc(EXM[p.id]?.n||'?')}</td><td><b>${fmt(p.s.best)} kg</b></td><td>${esc(fset(EXM[p.id]||{t:'w'},p.s.bestSet))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Noch keine Rekorde.</p>'}`}
   if(prTab==='cal'){const first=new Date(calY,calM,1),dim=new Date(calY,calM+1,0).getDate(),off=wd(first);
@@ -1119,6 +1120,7 @@ const A={
     else s.done=false;saveActive();render()},
   uni:b=>{const x=S.active.ex[b.dataset.i];x.uni=!x.uni;saveActive();render()},
   runi:b=>{const x=editR.ex[b.dataset.i];x.uni=!(x.uni??UNI.test(EXM[x.id]?.n||''));rEdit()},
+  qsel:b=>{qsel=b.dataset.f;render()},
   qadd:b=>{const d=getDay(today()),f=b.dataset.f,n=+b.dataset.n;if(n<0&&!(+d[f]>0)){toast('Heute nichts zum Abziehen');return}d[f]=Math.max(0,(+d[f]||0)+n);setDay(d);render()},
   stp:b=>{const x=S.active.ex[b.dataset.i],s=x.sets[b.dataset.j],f=b.dataset.f,d=+b.dataset.d,el=$('#s'+b.dataset.i+'_'+b.dataset.j+f);
     let cur=s[f]===''||s[f]==null?(+el.placeholder||0):+s[f];cur=Math.max(0,Math.round((cur+d)*100)/100);s[f]=cur;el.value=cur;saveActive();
