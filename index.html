@@ -723,6 +723,9 @@ function rHome(){
   <div class="card ready" data-act="go" data-v="food" style="cursor:pointer">${ring(f.kcal,S.settings.kcal,'var(--acc)',fint(f.kcal),'kcal')}
    <div style="flex:1"><h3>Ernährung heute</h3><span class="mut">${fint(f.p)} / ${S.settings.p} g Eiweiß · ${fmt(water/1000)} / ${fmt(S.settings.water/1000)} l Wasser</span>
    <div class="row2" style="margin-top:8px"><button class="btn sm" data-act="water" data-ml="250">+ 250 ml</button><button class="btn sm" data-act="foodAdd" data-m="${h<11?'b':h<15?'l':h<21?'d':'s'}">+ Essen</button></div></div></div>
+  ${(()=>{const reps=(L,ids)=>L.reduce((t,w)=>t+w.ex.filter(x=>ids.includes(x.id)).reduce((u,x)=>u+x.sets.reduce((v,q)=>v+(q.done!==false?(+q.b||0):0),0),0),0);
+    const K=['klimmzuege','chin-ups-untergriff'],P=['liegestuetze','diamond-liegestuetze'];
+    return `<h2>Diese Woche</h2><div class="row2" style="margin-top:0">${cmp('Klimmzüge',reps(thisW,K),reps(lastW,K),' Wdh')}${cmp('Liegestütze',reps(thisW,P),reps(lastW,P),' Wdh')}</div>`})()}
   <h2>Wochenvergleich</h2><div class="kpis">${cmp('Trainings',thisW.length,lastW.length,'')}${cmp('Tonnen',thisW.reduce((t,w)=>t+vol(w),0)/1000,lastW.reduce((t,w)=>t+vol(w),0)/1000,' t',fmt)}${cmp('Sätze',thisW.reduce((t,w)=>t+nsets(w),0),lastW.reduce((t,w)=>t+nsets(w),0),'')}</div>
   </section>`}
 // ---------- Training ----------
