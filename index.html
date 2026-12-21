@@ -698,6 +698,15 @@ const rlabel=s=>s>=75?'Bereit für schweres Training':s>=50?'Normal trainieren':
 const dayFood=k=>S.food.filter(f=>f.date===k);
 const sumF=L=>L.reduce((t,f)=>({kcal:t.kcal+f.kcal,p:t.p+f.p,c:t.c+f.c,f:t.f+f.f}),{kcal:0,p:0,c:0,f:0});
 
+// Ausdauer-Daten aus Trainings (Garmin-Import, Strava, eigene Cardio-Einträge)
+const RUN=['laufen','laufband'],RIDE=['radfahren','fahrradergometer','spinning'];
+function cardio(){const out=[];S.workouts.forEach(w=>w.ex.forEach(x=>{const e=EXM[x.id];if(!e||e.t!=='c')return;
+  const km=x.sets.reduce((t,q)=>t+(+q.a||0),0),min=x.sets.reduce((t,q)=>t+(+q.b||0),0);if(!km&&!min)return;
+  let hr=+w.hr||0;if(!hr){const m=String(x.note||'').match(/Ø Puls (\d+)/);if(m)hr=+m[1]}
+  out.push({start:w.start,id:x.id,kind:RUN.includes(x.id)?'run':RIDE.includes(x.id)?'ride':'other',km,min,hr,up:+w.up||0,w})}));return out.sort((a,b)=>a.start-b.start)}
+const fpace=p=>p>0?Math.floor(p)+':'+pad(Math.round(p%1*60)%60):'–';
+function maxHR(){const b=+(S.settings.profile||{}).birth;return b?220-(new Date().getFullYear()-b):190}
+
 // ---------- UI-Zustand ----------
 let view='home',trTab='plans',prTab='over',meTab='menu',libQ='',libM='Alle',pq='',pm='Alle',picked=[],pickFor='workout',pickIdx=0,editR=null,restEnd=0,actx=null,range='w',calY=new Date().getFullYear(),calM=new Date().getMonth(),calSel=today(),fdate=today(),fq='',fmeal='b',wake=null;
 const IT={on:false,work:40,rest:20,rounds:8,phase:'Bereit',left:0,round:0,end:0};
@@ -840,13 +849,36 @@ function rProg(){let c='';
     <h2>Garmin</h2><p class="mut">Läufe aus Garmin Connect übernehmen: am PC auf connect.garmin.com → Aktivitäten → Alle Aktivitäten → <b>CSV exportieren</b>. Einzelne Aktivität: öffnen → Zahnrad → <b>In TCX exportieren</b>.</p>
     <label class="btn wide" style="display:block;text-align:center;cursor:pointer">Garmin-Datei importieren<input id="garmin" type="file" accept=".csv,.gpx,.tcx,text/csv,application/gpx+xml" multiple style="display:none"></label><div id="garres"></div>
     <h2>Alle Trainings</h2>${sorted().slice(0,30).map(w=>`<button class="li" data-act="wdet" data-id="${esc(w.id)}"><div><b>${esc(w.name)}</b><span>${fday(w.start)} · ${fdur((w.end-w.start)/1000)} · ${fmt(vol(w))} kg</span></div><i>›</i></button>`).join('')||'<p class="mut">Noch keine Trainings.</p>'}`}
+  if(prTab==='end'){const C=cardio(),runs=C.filter(c=>c.kind==='run'),rides=C.filter(c=>c.kind==='ride'),now=new Date(),m0=new Date(now.getFullYear(),now.getMonth(),1).getTime();
+    if(!C.length)c=`<div class="empty"><h3>Noch keine Läufe oder Radfahrten</h3><p class="mut">Importiere deine Garmin-Aktivitäten unter Fortschritt → Kalender → Garmin-Datei importieren.</p></div>`;
+    else{const sum=(L,f)=>L.reduce((t,x)=>t+f(x),0),mon=L=>L.filter(x=>x.start>=m0);
+      const w0=wk(Date.now()),weeks=Array.from({length:12},(_,i)=>wk(w0-(11-i)*7*864e5+3*36e5)),lab=k=>{const d=new Date(k);return d.getDate()+'.'+(d.getMonth()+1)};
+      const bars=(arr,col,f)=>{const mx=Math.max(1,...arr);return `<div class="bars">${arr.map((v,i)=>`<div class="${i===11?'cur':''}"><span>${v?f(v):''}</span><i style="height:${v/mx*82}%;background:${col}"></i><span>${lab(weeks[i])}</span></div>`).join('')}</div>`};
+      const wkKm=L=>weeks.map(k=>sum(L.filter(x=>wk(x.start)===k),x=>x.km));
+      const rp=runs.filter(r=>r.km>=1&&r.min>0).slice(-25);CH.pace=rp.map(r=>({x:new Date(r.start).toLocaleDateString('de-AT',{day:'numeric',month:'short'}),y:Math.round(r.min/r.km*100)/100}));
+      const re=rp.filter(r=>r.hr>0);CH.eff=re.map(r=>({x:new Date(r.start).toLocaleDateString('de-AT',{day:'numeric',month:'short'}),y:Math.round(r.km*1000/(r.min*r.hr)*100)/100}));
+      const effNow=re.slice(-3),effOld=re.slice(-6,-3),avg=L=>L.length?sum(L,r=>r.km*1000/(r.min*r.hr))/L.length:0,ed=avg(effOld)?(avg(effNow)/avg(effOld)-1)*100:0;
+      const mh=maxHR(),z=[0,0,0];C.filter(x=>x.start>Date.now()-28*864e5&&x.hr>0).forEach(x=>{const p=x.hr/mh;z[p<.75?0:p<.85?1:2]+=x.min});const zt=Math.max(1,z[0]+z[1]+z[2]);
+      const best=(L,d)=>{const c=L.filter(r=>r.km>=d&&r.min>0).map(r=>r.min/r.km*d);return c.length?Math.min(...c):0};
+      const load=weeks.map(k=>Math.round(S.workouts.filter(w=>wk(w.start)===k).reduce((t,w)=>t+(w.end-w.start)/6e4,0)));
+      c=`<div class="kpis"><div class="kpi"><b>${fmt(sum(mon(runs),x=>x.km))}</b><span>km gelaufen im ${now.toLocaleDateString('de-AT',{month:'long'})}</span></div><div class="kpi"><b>${fmt(sum(mon(rides),x=>x.km))}</b><span>km Rad im ${now.toLocaleDateString('de-AT',{month:'long'})}</span></div><div class="kpi"><b>${runs.length+rides.length}</b><span>Einheiten gesamt</span></div></div>
+      <h2>Laufen pro Woche</h2>${bars(wkKm(runs),'var(--acc)',v=>fmt(v))}
+      ${rides.length?`<h2>Radfahren pro Woche</h2>${bars(wkKm(rides),'var(--blue)',v=>fmt(v))}`:''}
+      <h2>Pace-Verlauf</h2><p class="mut">Minuten pro km je Lauf – niedriger ist schneller.${rp.length?` Letzter Lauf: <b>${fpace(rp[rp.length-1].min/rp[rp.length-1].km)} /km</b>`:''}</p><svg class="ch" data-chart="pace" data-u="min/km"></svg>
+      <h2>Pace bei Puls</h2><p class="mut">Meter pro Herzschlag – höher heißt: schneller bei gleichem Puls, also bessere Ausdauer.${effOld.length?` <b class="${ed>=0?'up':'down'}">Letzte 3 Läufe: ${ed>=0?'+':'−'}${fmt(Math.abs(ed))} % gegenüber den 3 davor</b>`:''}</p>${re.length?'<svg class="ch" data-chart="eff" data-u="m/Schlag"></svg>':'<p class="mut">Braucht Läufe mit Pulsdaten (z. B. Garmin-CSV oder TCX).</p>'}
+      <h2>Pulszonen, letzte 4 Wochen</h2><p class="mut">Locker unter 75 %, mittel 75–85 %, hart über 85 % vom Maximalpuls (ca. ${mh}), nach Durchschnittspuls je Einheit.</p>
+      ${[['Locker',0,'#4fd18b'],['Mittel',1,'var(--gold)'],['Hart',2,'var(--acc)']].map(([l,i,col])=>`<div class="hrow" style="grid-template-columns:64px minmax(0,1fr) 70px"><span>${l}</span><i style="width:${z[i]/zt*100}%;background:${col}"></i><b>${fint(z[i])} min</b></div>`).join('')}
+      <h2>Rekorde</h2><div class="kpis"><div class="kpi"><b>${best(runs,5)?fdur(best(runs,5)*60):'–'}</b><span>schnellste 5 km</span></div><div class="kpi"><b>${best(runs,10)?fdur(best(runs,10)*60):'–'}</b><span>schnellste 10 km</span></div><div class="kpi"><b>${fmt(Math.max(0,...runs.map(r=>r.km)))}</b><span>längster Lauf km</span></div></div>
+      ${rides.length?`<div class="kpis"><div class="kpi"><b>${fmt(Math.max(0,...rides.map(r=>r.km)))}</b><span>längste Radtour km</span></div><div class="kpi"><b>${fmt(sum(rides,r=>r.km))}</b><span>km Rad gesamt</span></div><div class="kpi"><b>${fint(sum(C,r=>r.up))}</b><span>Höhenmeter gesamt</span></div></div>`:''}
+      <p class="mut" style="font-size:13px">Schnellste 5/10 km: geschätzt aus der Durchschnitts-Pace von Läufen, die mindestens so lang waren.</p>
+      <h2>Belastung pro Woche</h2><p class="mut">Trainingsminuten gesamt, Kraft und Ausdauer zusammen.</p>${bars(load,'var(--ink)',v=>v)}`}}
   if(prTab==='body'){const L=S.body.slice().sort((a,b)=>a.date<b.date?1:-1);const F=[['weight','Gewicht (kg)'],['fat','Körperfett (%)'],['waist','Taille (cm)'],['chest','Brust (cm)'],['arm','Oberarm (cm)'],['thigh','Oberschenkel (cm)']];
     CH.body=L.filter(b=>+b.weight).reverse().map(b=>({x:pdate(b.date).toLocaleDateString('de-AT',{day:'numeric',month:'short'}),y:+b.weight}));
     const lw=L.find(b=>+b.weight),fw=L.slice().reverse().find(b=>+b.weight);
     c=`<h2>Körpergewicht</h2>${lw?`<div class="res">${fmt(lw.weight)} kg ${fw&&fw!==lw?`<span class="mut" style="font:500 15px Inter">${+lw.weight-fw.weight>=0?'+':'−'}${fmt(Math.abs(lw.weight-fw.weight))} kg seit Start</span>`:''}</div>`:''}<svg class="ch" data-chart="body" data-u="kg"></svg>
     <h2>Neuer Eintrag</h2><form class="form" id="bform"><label>Datum<input id="b_date" type="date" value="${today()}"></label>${F.map(([k,l])=>`<label>${l}<input id="b_${k}" type="number" inputmode="decimal" step="any"></label>`).join('')}<button class="btn pri full">Speichern</button></form>
     <h2>Einträge</h2>${L.length?`<div class="scroll"><table><thead><tr><th>Datum</th><th>kg</th><th>KFA</th><th>Taille</th><th>Brust</th><th>Arm</th><th>Bein</th><th></th></tr></thead><tbody>${L.map(b=>`<tr><td>${pdate(b.date).toLocaleDateString('de-AT')}</td>${F.map(([k])=>`<td>${b[k]!==''&&b[k]!=null?fmt(b[k]):''}</td>`).join('')}<td><button class="ic" data-act="delB" data-id="${esc(b.id)}" aria-label="Löschen">✕</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Noch keine Einträge.</p>'}`}
-  return `<section class="pad"><h1>Fortschritt</h1>${seg('prt',prTab,[['over','Analyse'],['cal','Kalender'],['body','Körper']])}${c}</section>`}
+  return `<section class="pad"><h1>Fortschritt</h1>${seg('prt',prTab,[['over','Kraft'],['end','Ausdauer'],['cal','Kalender'],['body','Körper']])}${c}</section>`}
 
 // ---------- Profil ----------
 const CMP=[['Live-Training mit Pausentimer und Ton','fin, Hevy, Strong',1],['Vorwerte und Progressionsziel pro Übung','fin, Strong',1],['Satztypen: Aufwärmen, Drop, Versagen','Hevy, Strong',1],['Übung im Training oder Plan ersetzen','fin, Hevy',1],
@@ -1059,7 +1091,7 @@ function gEx(type){for(const[r,id]of GTYPE)if(r.test(type)&&EXM[id])return id;co
 const gNum=v=>{v=String(v??'').trim();if(!v||v==='--')return 0;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v))v=v.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(v))v=v.replace(/,/g,'');else v=v.replace(',','.');return parseFloat(v)||0};
 const gDur=v=>{const p=String(v||'').trim().split(':').map(x=>parseFloat(x.replace(',','.'))||0);return p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:p[0]||0};
 function gAdd(o){if(S.workouts.some(w=>Math.abs(w.start-o.start)<6e4&&w.name===o.name))return 0;
-  const id=gEx(o.type),w={id:'g-'+gid(),name:o.name||o.type||'Garmin',start:o.start,end:o.start+Math.max(60,o.sec)*1000,note:'',rid:'',src:'garmin',
+  const id=gEx(o.type),w={id:'g-'+gid(),name:o.name||o.type||'Garmin',start:o.start,end:o.start+Math.max(60,o.sec)*1000,note:'',rid:'',src:'garmin',hr:Math.round(o.hr||0)||'',mx:Math.round(o.mx||0)||'',kcal:Math.round(o.kcal||0)||'',up:Math.round(o.up||0)||'',
     ex:[{id,note:[o.hr?'Ø Puls '+Math.round(o.hr):'',o.mx?'max. '+Math.round(o.mx):'',o.kcal?Math.round(o.kcal)+' kcal':'',o.up?Math.round(o.up)+' Hm':''].filter(Boolean).join(' · '),sets:[{t:'n',a:Math.round(o.km*100)/100||'',b:Math.round(o.sec/60)||''}]}]};
   S.workouts.push(w);put('workouts',w);return 1}
 function importGarminCSV(txt){const R=csvRows(txt);if(R.length<2)throw 0;const H=R[0].map(h=>h.trim().toLowerCase());const ix=(...n)=>{for(const x of n){const i=H.findIndex(h=>h===x);if(i>=0)return i}return -1};
