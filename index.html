@@ -656,7 +656,12 @@ function calcTargets(pf){const age=new Date().getFullYear()-(+pf.birth||2000),w=
 // ---------- Daten-Helfer ----------
 const sorted=()=>S.workouts.slice().sort((a,b)=>b.start-a.start);
 function prevSets(id,excl){for(const w of sorted()){if(w.id===excl)continue;const x=w.ex.find(x=>x.id===id);if(x)return x.sets}return[]}
-const vol=w=>w.ex.reduce((t,x)=>{const e=EXM[x.id];if(!e||e.t!=='w')return t;return t+(x.uni?2:1)*x.sets.reduce((s,q)=>s+(q.done!==false?(+q.a||0)*(+q.b||0):0),0)},0);
+const BWF={klimmzuege:1,'chin-ups-untergriff':1,'dips-brust':1,'dips-trizeps':1,liegestuetze:.65,'diamond-liegestuetze':.65,'inverted-rows':.6,'handstand-liegestuetze':.9,bankdips:.7};
+function bodyW(){const lw=S.body.slice().sort((a,b)=>a.date<b.date?1:-1).find(b=>+b.weight);return lw?+lw.weight:(+(S.settings.profile||{}).weight||0)}
+const vol=w=>{const bw=bodyW();return w.ex.reduce((t,x)=>{const e=EXM[x.id];if(!e)return t;
+  const base=e.t==='w'?0:e.t==='b'?bw*(BWF[x.id]||0):null;if(base==null)return t;
+  return t+(x.uni?2:1)*x.sets.reduce((s,q)=>s+(q.done!==false?(base+(+q.a||0))*(+q.b||0):0),0)},0)};
+function quickVol(a,b){const bw=bodyW(),ka=dkey(new Date(a)),kb=b?dkey(new Date(b)):'9999';return S.days.filter(d=>d.id>=ka&&d.id<kb).reduce((t,d)=>t+(+d.pu||0)*bw+(+d.pp||0)*bw*.65,0)}
 const UNI=/einarmig|einbeinig|konzentrationscurls|bayesian|preacher curls \(kurzhantel\)/i;
 function lastUni(id){for(const w of sorted()){const x=w.ex.find(x=>x.id===id);if(x&&x.uni!=null)return !!x.uni}return UNI.test(EXM[id]?.n||'')}
 const nsets=w=>w.ex.reduce((t,x)=>t+x.sets.filter(q=>q.done!==false).length,0);
@@ -733,7 +738,7 @@ function rHome(){
       return `<div class="kpi qk"><span>${l}</span><b>${fint(a)}</b><small class="${d>0?'up':d<0?'down':'mut'}">${d===0?'= Vorwoche':(d>0?'+':'−')+fint(Math.abs(d))+' zur Vorwoche'}</small>
       <div class="qb"><button data-act="qadd" data-f="${f}" data-n="-5" aria-label="${l} minus 5">−</button><button data-act="qadd" data-f="${f}" data-n="5">+5</button><button data-act="qadd" data-f="${f}" data-n="10">+10</button></div></div>`};
     return `<h2>Diese Woche</h2><div class="row2" style="margin-top:0">${tile('Klimmzüge','pu',K)}${tile('Liegestütze','pp',P)}</div>`})()}
-  <h2>Wochenvergleich</h2><div class="kpis">${cmp('Trainings',thisW.length,lastW.length,'')}${cmp('Tonnen',thisW.reduce((t,w)=>t+vol(w),0)/1000,lastW.reduce((t,w)=>t+vol(w),0)/1000,' t',fmt)}${cmp('Sätze',thisW.reduce((t,w)=>t+nsets(w),0),lastW.reduce((t,w)=>t+nsets(w),0),'')}</div>
+  <h2>Wochenvergleich</h2><div class="kpis">${cmp('Trainings',thisW.length,lastW.length,'')}${cmp('Tonnen',(thisW.reduce((t,w)=>t+vol(w),0)+quickVol(w0,w0+7*864e5))/1000,(lastW.reduce((t,w)=>t+vol(w),0)+quickVol(w0-7*864e5,w0))/1000,' t',fmt)}${cmp('Sätze',thisW.reduce((t,w)=>t+nsets(w),0),lastW.reduce((t,w)=>t+nsets(w),0),'')}</div>
   </section>`}
 // ---------- Training ----------
 function rTrain(){
@@ -802,7 +807,8 @@ function rProg(){let c='';
     if(range==='w'){const w0=wk(+now);for(let i=11;i>=0;i--){const k=wk(w0-i*7*864e5+3*36e5);keys.push(k);const d=new Date(k);labels.push(d.getDate()+'.'+(d.getMonth()+1))}}
     else for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);keys.push(d.getFullYear()*12+d.getMonth());labels.push(d.toLocaleDateString('de-AT',{month:'short'}))}
     const kf=w=>range==='w'?wk(w.start):new Date(w.start).getFullYear()*12+new Date(w.start).getMonth();
-    const cnt=keys.map(k=>S.workouts.filter(w=>kf(w)===k).length),vols=keys.map(k=>S.workouts.filter(w=>kf(w)===k).reduce((t,w)=>t+vol(w),0));
+    const qr=k=>range==='w'?quickVol(k,k+7*864e5):(()=>{const y=Math.floor(k/12),m=k%12;return quickVol(new Date(y,m,1).getTime(),new Date(y,m+1,1).getTime())})();
+    const cnt=keys.map(k=>S.workouts.filter(w=>kf(w)===k).length),vols=keys.map(k=>S.workouts.filter(w=>kf(w)===k).reduce((t,w)=>t+vol(w),0)+qr(k));
     const bars=(arr,f)=>{const mx=Math.max(1,...arr);return `<div class="bars">${arr.map((v,i)=>`<div class="${i===11?'cur':''}"><span>${v?f(v):''}</span><i style="height:${v/mx*82}%"></i><span>${labels[i]}</span></div>`).join('')}</div>`};
     const since=range==='w'?Date.now()-30*864e5:Date.now()-365*864e5;
     const mus={};S.workouts.filter(w=>w.start>since).forEach(w=>w.ex.forEach(x=>{const m=EXM[x.id]?.m||'Sonstige';mus[m]=(mus[m]||0)+x.sets.length}));
@@ -811,7 +817,7 @@ function rProg(){let c='';
     const ids=[...new Set(S.workouts.flatMap(w=>w.ex.map(x=>x.id)))];
     const prs=ids.map(id=>({id,s:exStats(id)})).filter(p=>p.s.best).sort((a,b)=>b.s.best-a.s.best);
     const wk0=wk(Date.now()),weekPR=prs.filter(p=>{const h=p.s.hist[0];return h&&h.w.start>=wk0&&e1(+(p.s.bestSet||{}).a,+(p.s.bestSet||{}).b)>=p.s.best&&h.x.sets.includes(p.s.bestSet)});
-    c=`<div class="kpis"><div class="kpi"><b>${S.workouts.length}</b><span>Trainings</span></div><div class="kpi"><b>${fmt(hours())}</b><span>Stunden</span></div><div class="kpi"><b>${fmt(S.workouts.reduce((t,w)=>t+vol(w),0)/1000)}</b><span>Tonnen</span></div></div>
+    c=`<div class="kpis"><div class="kpi"><b>${S.workouts.length}</b><span>Trainings</span></div><div class="kpi"><b>${fmt(hours())}</b><span>Stunden</span></div><div class="kpi"><b>${fmt((S.workouts.reduce((t,w)=>t+vol(w),0)+quickVol(0))/1000)}</b><span>Tonnen</span></div></div>
     ${seg('range',range,[['w','12 Wochen'],['m','12 Monate']])}
     <h2>Trainings</h2>${bars(cnt,v=>v)}<h2>Tonnen</h2>${bars(vols,v=>fmt(v/1000)+'t')}
     <h2>Muskelbalance</h2><p class="mut">Sätze ${range==='w'?'der letzten 30 Tage':'im letzten Jahr'}${up+lo?` · Drücken : Ziehen = ${push} : ${pull} · Oberkörper : Beine = ${up} : ${lo}`:''}</p>
