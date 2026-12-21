@@ -54,7 +54,7 @@ main{max-width:760px;margin:0 auto;padding-bottom:160px}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
 .kpi{background:var(--card);border-radius:16px;padding:12px}
 .kpi b{display:block;font:800 24px/1.1 Archivo,sans-serif}
-.kpi>span{display:block;font-size:13px;color:var(--mut)}.kpi>small{display:block;font-size:13px;font-weight:600}.kpi>span>span{display:inline}
+.kpi>span{display:block;font-size:13px;color:var(--mut)}.qk b{font-size:30px}.qb{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:10px}.qb button{min-height:44px;border-radius:12px;border:0;background:var(--card2);font-weight:700;font-size:16px;cursor:pointer;color:var(--ink)}.qb button:active{background:var(--acc)}.kpi>small{display:block;font-size:13px;font-weight:600}.kpi>span>span{display:inline}
 .up{color:#4fd18b}.down{color:var(--acc2)}
 .li{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px;cursor:pointer;min-height:56px}
 .li>div{flex:1}.li b{display:block;font-weight:600}.li span{font-size:14px;color:var(--mut)}
@@ -677,6 +677,10 @@ function target(x){const e=EXM[x.id];if(!e)return'';const prev=prevSets(x.id,S.a
   if(e.t==='b')return `Ziel heute: ${Math.max(...prev.map(s=>+s.b||0))+1} Wdh`;
   if(e.t==='t')return `Ziel heute: ${Math.max(...prev.map(s=>+s.a||0))+5} s`;
   return''}
+const BWX={pu:['klimmzuege','chin-ups-untergriff'],pp:['liegestuetze','diamond-liegestuetze']};
+function weekReps(w0,f){const a=w0,b=w0+7*864e5,ka=dkey(new Date(a)),kb=dkey(new Date(b));
+  const t=S.workouts.filter(w=>w.start>=a&&w.start<b).reduce((t,w)=>t+w.ex.filter(x=>BWX[f].includes(x.id)).reduce((u,x)=>u+x.sets.reduce((v,q)=>v+(q.done!==false?(+q.b||0):0),0),0),0);
+  return t+S.days.filter(d=>d.id>=ka&&d.id<kb).reduce((s,d)=>s+(+d[f]||0),0)}
 const getDay=k=>S.days.find(d=>d.id===k)||{id:k};
 function setDay(o){const i=S.days.findIndex(d=>d.id===o.id);i<0?S.days.push(o):S.days[i]=o;put('days',o)}
 function readiness(k){const d=getDay(k);if(d.sleep==null&&d.sore==null)return null;
@@ -725,7 +729,10 @@ function rHome(){
    <div class="row2" style="margin-top:8px"><button class="btn sm" data-act="water" data-ml="250">+ 250 ml</button><button class="btn sm" data-act="foodAdd" data-m="${h<11?'b':h<15?'l':h<21?'d':'s'}">+ Essen</button></div></div></div>
   ${(()=>{const reps=(L,ids)=>L.reduce((t,w)=>t+w.ex.filter(x=>ids.includes(x.id)).reduce((u,x)=>u+x.sets.reduce((v,q)=>v+(q.done!==false?(+q.b||0):0),0),0),0);
     const K=['klimmzuege','chin-ups-untergriff'],P=['liegestuetze','diamond-liegestuetze'];
-    return `<h2>Diese Woche</h2><div class="row2" style="margin-top:0">${cmp('Klimmzüge',reps(thisW,K),reps(lastW,K),' Wdh')}${cmp('Liegestütze',reps(thisW,P),reps(lastW,P),' Wdh')}</div>`})()}
+    const tile=(l,f,ids)=>{const a=weekReps(w0,f),b=weekReps(w0-7*864e5,f),d=a-b;
+      return `<div class="kpi qk"><span>${l}</span><b>${fint(a)}</b><small class="${d>0?'up':d<0?'down':'mut'}">${d===0?'= Vorwoche':(d>0?'+':'−')+fint(Math.abs(d))+' zur Vorwoche'}</small>
+      <div class="qb"><button data-act="qadd" data-f="${f}" data-n="-5" aria-label="${l} minus 5">−</button><button data-act="qadd" data-f="${f}" data-n="5">+5</button><button data-act="qadd" data-f="${f}" data-n="10">+10</button></div></div>`};
+    return `<h2>Diese Woche</h2><div class="row2" style="margin-top:0">${tile('Klimmzüge','pu',K)}${tile('Liegestütze','pp',P)}</div>`})()}
   <h2>Wochenvergleich</h2><div class="kpis">${cmp('Trainings',thisW.length,lastW.length,'')}${cmp('Tonnen',thisW.reduce((t,w)=>t+vol(w),0)/1000,lastW.reduce((t,w)=>t+vol(w),0)/1000,' t',fmt)}${cmp('Sätze',thisW.reduce((t,w)=>t+nsets(w),0),lastW.reduce((t,w)=>t+nsets(w),0),'')}</div>
   </section>`}
 // ---------- Training ----------
@@ -809,6 +816,9 @@ function rProg(){let c='';
     <h2>Trainings</h2>${bars(cnt,v=>v)}<h2>Tonnen</h2>${bars(vols,v=>fmt(v/1000)+'t')}
     <h2>Muskelbalance</h2><p class="mut">Sätze ${range==='w'?'der letzten 30 Tage':'im letzten Jahr'}${up+lo?` · Drücken : Ziehen = ${push} : ${pull} · Oberkörper : Beine = ${up} : ${lo}`:''}</p>
     ${ml.length?ml.map(([m,v])=>`<div class="hrow"><span>${esc(m)}</span><i style="width:${v/mm*100}%"></i><b>${v}</b></div>`).join(''):'<p class="mut">Noch keine Daten.</p>'}
+    <h2>Klimmzüge und Liegestütze</h2><p class="mut">Wiederholungen pro Woche (Montag bis Sonntag), aus Training und Schnell-Eingabe.</p>
+    <div class="scroll"><table><thead><tr><th>Woche</th><th>Klimmzüge</th><th>Liegestütze</th></tr></thead><tbody>${Array.from({length:12},(_,i)=>{const k=wk(wk(Date.now())-i*7*864e5+3*36e5),d=new Date(k),e=new Date(k+6*864e5);
+      return `<tr${i?'':' style="font-weight:700"'}><td>${i?d.getDate()+'.'+(d.getMonth()+1)+'. – '+e.getDate()+'.'+(e.getMonth()+1)+'.':'Diese Woche'}</td><td>${fint(weekReps(k,'pu'))}</td><td>${fint(weekReps(k,'pp'))}</td></tr>`}).join('')}</tbody></table></div>
     <h2>Rekorde</h2>${weekPR.length?`<p><b class="up">${weekPR.length} neue Rekorde diese Woche</b></p>`:''}<p class="mut">Geschätztes 1RM nach Epley aus Sätzen bis 12 Wiederholungen.</p>
     ${prs.length?`<div class="scroll"><table><thead><tr><th>Übung</th><th>1RM</th><th>Bester Satz</th></tr></thead><tbody>${prs.map(p=>`<tr data-act="exinfo" data-id="${esc(p.id)}" style="cursor:pointer"><td>${esc(EXM[p.id]?.n||'?')}</td><td><b>${fmt(p.s.best)} kg</b></td><td>${esc(fset(EXM[p.id]||{t:'w'},p.s.bestSet))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Noch keine Rekorde.</p>'}`}
   if(prTab==='cal'){const first=new Date(calY,calM,1),dim=new Date(calY,calM+1,0).getDate(),off=wd(first);
@@ -1103,6 +1113,7 @@ const A={
     else s.done=false;saveActive();render()},
   uni:b=>{const x=S.active.ex[b.dataset.i];x.uni=!x.uni;saveActive();render()},
   runi:b=>{const x=editR.ex[b.dataset.i];x.uni=!(x.uni??UNI.test(EXM[x.id]?.n||''));rEdit()},
+  qadd:b=>{const d=getDay(today()),f=b.dataset.f,n=+b.dataset.n;if(n<0&&!(+d[f]>0)){toast('Heute nichts zum Abziehen');return}d[f]=Math.max(0,(+d[f]||0)+n);setDay(d);render()},
   stp:b=>{const x=S.active.ex[b.dataset.i],s=x.sets[b.dataset.j],f=b.dataset.f,d=+b.dataset.d,el=$('#s'+b.dataset.i+'_'+b.dataset.j+f);
     let cur=s[f]===''||s[f]==null?(+el.placeholder||0):+s[f];cur=Math.max(0,Math.round((cur+d)*100)/100);s[f]=cur;el.value=cur;saveActive();
     $('#wvol').textContent=fmt(vol({ex:S.active.ex.map(x=>({id:x.id,uni:x.uni,sets:x.sets.filter(s=>s.done)}))}))},
