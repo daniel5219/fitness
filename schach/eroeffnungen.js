@@ -37,7 +37,7 @@ export default `# italienisch | w | C50 | 1 | Italienische Partie | Die beste er
 + Sc3 deckt e4, danach kommt f4 mit Angriff.
 + Nach f4 nie exf4 zulassen, ohne e5 zu spielen.
 + Offene f-Linie gegen f7 nutzen.
-> Wiener Gambit: e4 e5 Nc3 {Deckt e4 und hält den f-Bauern frei.} Nf6 f4 {Das Wiener Gambit.} d5 {Die beste Antwort.} fxe5 Nxe4 Qf3 {Greift den Springer sofort an.} Nxc3 bxc3 {Das Zentrum wird stärker.} Be7 d4 {Raum und freie Läufer.} O-O Bd3 {Zielt auf h7.} f5 exf6 {En passant schlagen, sonst steht Schwarz fest.} Bxf6 Ne2 {Danach Rochade mit starkem Zentrum.}
+> Wiener Gambit: e4 e5 Nc3 {Deckt e4 und hält den f-Bauern frei.} Nf6 f4 {Das Wiener Gambit.} d5 {Die beste Antwort.} fxe5 Nxe4 Qf3 {Greift den Springer sofort an.} Nxc3 bxc3 {Das Zentrum wird stärker.} Be7 d4 {Raum und freie Läufer.} O-O Bd3 {Zielt auf h7.} c5 Ne2 {Stützt d4 und hält die f-Linie frei.} Nc6 O-O {König sicher, Dame und Turm drücken auf der f-Linie.}
 > Gambit falsch angenommen: e4 e5 Nc3 Nf6 f4 exf4 {Der häufigste Fehler.} e5 {Der Springer muss zurück.} Ng8 Nf3 {Entwickeln und Dh4+ verhindern.} d6 d4 {Volles Zentrum.} dxe5 Qe2 {Fesselt e5 und gewinnt ihn zurück.} Be7 Qxe5 {Du hast alles entwickelt, Schwarz nichts.} Nf6 Bxf4 {Bauer zurück mit klarem Vorteil.}
 > Ruhig mit Lc4: e4 e5 Nc3 Nf6 Bc4 {Zielt auf f7.} Nc6 d3 {Schützt e4.} Bc5 Na4 {Tauscht den starken Läufer c5.} Bb6 Nxb6 axb6 f4 {Jetzt kommt der Vorstoß.} d6 Nf3 {Entwickelt, dann Rochade.}
 
