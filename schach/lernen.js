@@ -1,7 +1,7 @@
 // Die zwei Hauptmodi: Eröffnung verstehen und Partie mit Trainer.
 import {Chess} from './chess.js';
 import WISSEN from './wissen.js';
-import {de,uz,uciVon,gew,merkmale,saetze,urteil,achtung,worte,zahl,sanfolge,dreh,hinweis as tippText} from './erklaer.js';
+import {de,uz,uciVon,gew,merkmale,saetze,urteil,achtung,worte,zahl,sanfolge,dreh,hinweis as tippText,absurd,leer} from './erklaer.js';
 let X;export const init=x=>{X=x};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const $=(s,r=document)=>r.querySelector(s);
@@ -17,7 +17,7 @@ let W=null;function wissen(){if(W)return W;W={z:new Map(),plan:new Map()};let le
   if(l[0]=='*'&&letzte){W.plan.set(letzte,l.slice(2));continue}if(!/^[wb]>/.test(l))continue;const f=l[0],c=new Chess();let k=null,fen='';
   for(const[,t,m]of l.slice(2).matchAll(/\{([^}]*)\}|(\S+)/g)){if(m){fen=c.fen();k=f+epd(fen);const v=c.move(m);k+=v.san;if(!W.z.has(k))W.z.set(k,{w:'',alt:[]});continue}
     const e=W.z.get(k),[w,...r]=t.split(' | ');if(w.trim())e.w=e.w||w.trim();
-    for(const x of r){const i=x.indexOf(':');const zg=x.slice(1,i).trim().split(' ');const v=new Chess(fen);const pv=zg.map(s=>uciVon(v.move(s)));if(!e.alt.some(a=>a.pv[0]==pv[0]))e.alt.push({pv,t:x.slice(i+1).trim()})}}
+    for(const x of r){const i=x.indexOf(':');const zg=x.slice(1,i).trim().split(' ');const v=new Chess(fen);const pv=zg.map(s=>uciVon(v.move(s)));if(!e.alt.some(a=>a.pv[0]==pv[0]))e.alt.push({pv,t:x.slice(i+1).trim(),schw:x[0]=='~'})}}
   letzte=f+epd(c.fen())}return W}
 const planVon=(o,l)=>{const c=new Chess();let p=null;for(const z of l.z){c.move(z.s);p=wissen().plan.get(o.s+epd(c.fen()))||p}return p};
 export const erklaertAusfuehrlich=(o,l)=>{const c=new Chess();let n=0,g=0;for(const z of l.z){const k=o.s+epd(c.fen());const am=c.turn()==o.s;const v=c.move(z.s);if(am){g++;if(wissen().z.get(k+v.san)?.w)n++}}return n/g>.7};
@@ -84,10 +84,10 @@ export async function lektion(id,ab=0){const{o,l}=X.LIN.get(id);const my=X.neuLa
   function intro(){phase='intro';neuTafel();liste();$('#ts').textContent=o.n;st.male();tafel(`<h2>Darum geht es</h2><p>${esc(o.d)}</p>${block('Das ist dein Plan',`<ul>${o.ideen.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`)}<p class="leise">Du spielst ${seite(o.s)}. Bei jedem Zug erkläre ich dir, warum er gut ist, welche Fehler hier passieren und was du machst, wenn der Gegner abweicht. Tippe auf eine Zeile mit dem Auge, dann siehst du es auf dem Brett.</p>`);kn(kb(`ueb|${id}`,'neu','Gleich üben')+kb('lweiter','','Los geht es',1))}
   function weiter(){if(phase=='ich')return ziehe(uz(soll()));if(fal){fal=null;return ich()}if(i>=l.z.length)return fertig();c.turn()==o.s?ich():gegner()}
   function ich(){phase='ich';fal=null;neuTafel();liste();const fen=c.fen(),z=l.z[i],m=new Chess(fen).move(z.s),u=uciVon(m),d=D(fen),wi=wissen().z.get(o.s+epd(fen)+m.san);const vz=c.history({verbose:true}).at(-1);
-    const F=(wi?.alt||[]).map(a=>{const e=d.f.find(f=>f.pv[0]==a.pv[0]);return{pv:e&&e.pv[1]==a.pv[1]?e.pv:a.pv,t:a.t}});for(const f of d.f)if(F.length<3&&!F.some(a=>a.pv[0]==f.pv[0])){const x=urteil({fen,uci:f.pv[0],ich:o.s,vorher:d.o,nachher:{cp:f.cp,matt:f.matt,pv:f.pv.slice(1)},verl:c.history({verbose:true})});F.push({pv:f.pv,t:x.schlecht.slice(0,3).join(' ')})}
+    const F=(wi?.alt||[]).map(a=>{const e=d.f.find(f=>f.pv[0]==a.pv[0]);return{pv:e&&e.pv[1]==a.pv[1]?e.pv:a.pv,t:a.t,schw:a.schw}});for(const f of d.f)if(F.filter(a=>!a.schw).length<3&&!F.some(a=>a.pv[0]==f.pv[0])&&!absurd(fen,f.pv[0])){const x=urteil({fen,uci:f.pv[0],ich:o.s,vorher:d.o,nachher:{cp:f.cp,matt:f.matt,pv:f.pv.slice(1)},verl:c.history({verbose:true})});if(!leer(x))F.push({pv:f.pv,t:x.schlecht.slice(0,3).join(' ')})}
     const B=Math.max(...d.o.map(x=>x.cp),-9e3),eig=d.o.find(x=>x.pv[0]==u);const opt=d.o.filter(x=>x.pv[0]!=u&&!F.some(f=>f.pv[0]==x.pv[0])&&gew(B)-gew(x.cp)<5).slice(0,3);
     const nn=x=>{const g=gew(x.cp)-gew(eig?.cp??x.cp);return g>4?'Laut Computer sogar etwas genauer.':g>-2?'Genauso gut.':'Fast genauso gut.'};
-    tafel(`<div class="dz"><b>${de(m.san)}</b><div><h2>Dein Zug</h2><small>Folge dem Pfeil oder tippe auf „Ziehen“</small></div></div>${block('Warum dieser Zug?',absatz(warum(o,z,fen,m,vz)))}${block('Diese Fehler passieren hier oft',F.map(f=>zeile({fen,pv:f.pv,san:sanVon(fen,f.pv[0]),t:f.t,titel:`Warum ${sanVon(fen,f.pv[0])} ein Fehler ist`,art:'rot'})).join(''))}${block('Was ginge noch?',opt.map(x=>zeile({fen,pv:x.pv,san:sanVon(fen,x.pv[0]),t:saetze(fen,x.pv[0],o.s,2,vz),notiz:nn(x),titel:`Die Idee von ${sanVon(fen,x.pv[0])}`,art:'gruen'})).join(''))}`);
+    tafel(`<div class="dz"><b>${de(m.san)}</b><div><h2>Dein Zug</h2><small>Folge dem Pfeil oder tippe auf „Ziehen“</small></div></div>${block('Warum dieser Zug?',absatz(warum(o,z,fen,m,vz)))}${block('Diese Fehler solltest du vermeiden',F.filter(f=>!f.schw).map(f=>zeile({fen,pv:f.pv,san:sanVon(fen,f.pv[0]),t:f.t,titel:`Warum ${sanVon(fen,f.pv[0])} ein Fehler ist`,art:'rot'})).join(''))}${block('Möglich, aber schwächer',F.filter(f=>f.schw).map(f=>zeile({fen,pv:f.pv,san:sanVon(fen,f.pv[0]),t:f.t,titel:`Warum ${sanVon(fen,f.pv[0])} schwächer ist`,art:'gelb'})).join(''))}${block('Was ginge noch?',opt.map(x=>zeile({fen,pv:x.pv,san:sanVon(fen,x.pv[0]),t:saetze(fen,x.pv[0],o.s,2,vz),notiz:nn(x),titel:`Die Idee von ${sanVon(fen,x.pv[0])}`,art:'gruen'})).join(''))}`);
     kn(kb('lrueck','zur','Zurück')+(X.frage()?kb('frag','sprech','Fragen'):'')+kb('lweiter','','Ziehen',1));st.male()}
   async function ziehe(m){if(phase!='ich'||st.vor)return;const fen=c.fen();const v=new Chess(fen).move(m);const s=l.z[i].s;
     if(v.san==s){last=c.move(m);X.zugTon(last);i++;phase='wart';brett.show(c,{last});if(i>=l.z.length)return fertig();const j=X.neuLauf();X.setSitzung(st);tafel(`<h2>${de(s)}, genau.</h2><p>Jetzt ist ${seite(o.s=='w'?'b':'w')} am Zug …</p>`);kn('');await wait(650);if(X.lauf()!=j)return;gegner();return}
