@@ -605,7 +605,19 @@ if(fbOn){try{firebase.initializeApp(CFG);fs=firebase.firestore();fs.enablePersis
 let sync=fbOn?'Nicht angemeldet – nur auf diesem Gerät gespeichert':'Nur auf diesem Gerät gespeichert';
 const setSync=t=>{sync=t;document.querySelectorAll('.sync').forEach(el=>el.textContent=t)};
 const clone=o=>JSON.parse(JSON.stringify(o));
-function put(col,o){saveLocal();if(!db)return;const k=col+o.id;clearTimeout(tm[k]);tm[k]=setTimeout(()=>db.doc(`${base}/${col}/${o.id}`).set(clone(o)).catch(()=>setSync('Speichern fehlgeschlagen – lokal gesichert')),250)}
+// Plan für die Garmin-Uhr in die Datenbank legen
+let wpT=0;function watchSoon(){clearTimeout(wpT);wpT=setTimeout(writeWatch,2500)}
+function writeWatch(){if(!db||!S.routines.length)return;try{
+  const fx=S.settings.planMode==='flex',L=fx?S.routines.filter(r=>!(r.days||[]).length).sort((a,b)=>(a.ord??99)-(b.ord??99)):S.routines.slice().sort((a,b)=>Math.min(...(a.days||[9]))-Math.min(...(b.days||[9])));
+  let nx=0;if(fx){const last=S.workouts.slice().sort((a,b)=>b.start-a.start).find(w=>L.some(r=>r.id===w.rid));if(last){const i=L.findIndex(r=>r.id===last.rid);nx=(i+1)%L.length}}
+  else{const td=(new Date().getDay()+6)%7;for(let d=0;d<7;d++){const i=L.findIndex(r=>(r.days||[]).includes((td+d)%7));if(i>=0){nx=i;break}}}
+  const pre=(id,j)=>{for(const w of S.workouts.slice().sort((a,b)=>b.start-a.start)){const x=w.ex.find(x=>x.id===id);if(x){const s=x.sets.filter(s=>s.t!=='w');return s[j]||s[s.length-1]||null}}return null};
+  const w0=(()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getTime()})();
+  const v={nx,goal:+S.settings.goal||3,rest:+S.settings.rest||90,done:S.workouts.filter(w=>w.start>=w0).length,
+    r:L.slice(0,10).map(r=>({id:r.id,name:r.name,ex:r.ex.filter(x=>EXM[x.id]).slice(0,12).map(x=>{const p=pre(x.id,0),e=EXM[x.id];return{id:x.id,n:e.n,t:e.t,s:+x.sets||3,
+      kg:p&&p.a!==''&&p.a!=null?+p.a:(x.kg!==''&&x.kg!=null?+x.kg:0),r:p&&p.b!==''&&p.b!=null?+p.b:(x.tr!==''&&x.tr!=null?+x.tr:(e.t==='t'?30:8)),uni:!!x.uni}})}))};
+  db.doc(base+'/meta/watch').set({v:JSON.parse(JSON.stringify(v))}).catch(()=>{})}catch(e){console.log(e)}}
+function put(col,o){saveLocal();if(['routines','workouts'].includes(col))watchSoon();if(!db)return;const k=col+o.id;clearTimeout(tm[k]);tm[k]=setTimeout(()=>db.doc(`${base}/${col}/${o.id}`).set(clone(o)).catch(()=>setSync('Speichern fehlgeschlagen – lokal gesichert')),250)}
 function del(col,id){saveLocal();if(db)db.doc(`${base}/${col}/${id}`).delete().catch(()=>{})}
 function putMeta(name,delay){saveLocal();if(!db)return;clearTimeout(tm[name]);tm[name]=setTimeout(()=>{const v=S[name],r=db.doc(`${base}/meta/${name}`);(v==null?r.delete():r.set({v:clone(v)})).catch(()=>{})},delay??250)}
 const saveActive=()=>putMeta('active',1200);
@@ -629,7 +641,7 @@ async function loadCloud(){
     try{localStorage.setItem('fitness-linked',user.uid)}catch(e){}
     saveLocal();
     setSync('Synchronisiert mit deinem Konto ('+user.email+')');
-    cloudReady=true;render();
+    cloudReady=true;render();watchSoon();
   }catch(e){setSync('Sync-Fehler: '+(e.code||e.message));cloudReady=true;render()}
 }
 function initDb(){

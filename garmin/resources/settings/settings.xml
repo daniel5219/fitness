@@ -1,0 +1,8 @@
+<settings>
+    <setting propertyKey="@Properties.email" title="@Strings.Email">
+        <settingConfig type="alphaNumeric"/>
+    </setting>
+    <setting propertyKey="@Properties.password" title="@Strings.Password">
+        <settingConfig type="alphaNumeric" isPassword="true"/>
+    </setting>
+</settings>

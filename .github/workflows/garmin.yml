@@ -1,0 +1,50 @@
+name: Garmin-Uhr-App bauen
+
+on:
+  push:
+    branches: [main]
+    paths: ['garmin/**', '.github/workflows/garmin.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Signatur-Schlüssel nur für diesen Bau erzeugen
+        run: |
+          openssl genrsa -out /tmp/key.pem 4096
+          openssl pkcs8 -topk8 -inform PEM -outform DER -in /tmp/key.pem -out garmin/developer_key.der -nocrypt
+          rm /tmp/key.pem
+
+      - name: Uhren-App bauen (Forerunner 965)
+        run: |
+          set +e
+          docker run --rm --entrypoint /bin/bash -v "$PWD/garmin:/src" ghcr.io/matco/connectiq-tester:latest -c '
+            echo "== Umgebung =="; whoami; echo "HOME=$HOME"
+            MC=$(command -v monkeyc || find / -name monkeyc -type f 2>/dev/null | head -1)
+            echo "monkeyc: $MC"
+            for d in "$HOME/.Garmin/ConnectIQ/Devices" /root/.Garmin/ConnectIQ/Devices; do [ -d "$d" ] && echo "Geraete in $d:" && ls "$d" | tr "\n" " "; done; echo
+            cd /src && "$MC" -d fr965 -f monkey.jungle -o Fitness-Uhr.prg -y developer_key.der -l 0 -w
+            echo "monkeyc exit: $?"
+          ' > build.log 2>&1
+          rm -f garmin/developer_key.der
+          cat build.log
+          ls -la garmin/*.prg 2>/dev/null || echo "KEIN PRG"
+
+      - name: Download bereitstellen
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: uhr
+          name: Fitness-App fuer Garmin Forerunner 965
+          body: |
+            Fitness-Uhr.prg per USB-Kabel in den Ordner GARMIN/APPS auf der Uhr kopieren.
+            Danach in der Garmin-Connect-App: Geraete, Forerunner 965, Aktivitaeten und Apps, Fitness, Einstellungen: E-Mail und Passwort deines App-Kontos eintragen.
+          files: |
+            garmin/Fitness-Uhr.prg
+            build.log

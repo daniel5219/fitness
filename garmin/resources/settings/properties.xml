@@ -1,0 +1,4 @@
+<properties>
+    <property id="email" type="string"></property>
+    <property id="password" type="string"></property>
+</properties>
