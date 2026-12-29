@@ -3,6 +3,7 @@ import {Board} from './brett.js';
 import {denk,start as motorStart,STUFEN,botZug} from './motor.js';
 import {MOTIVE,ENDSPIELE,WEG,START_REP} from './inhalt.js';
 import TEXT from './eroeffnungen.js';
+import {init,lektion,ueben,trainer,vorschau,vende,fragen,erklaertAusfuehrlich} from './lernen.js';
 
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -30,7 +31,7 @@ function buch(){if(buchFertig)return BUCH;buchFertig=true;for(const o of EROEFF)
 const eroeffName=ms=>{const b=buch(),c=new Chess();let r=null,t=0;ms.forEach((m,i)=>{if(!zug(c,m))return;const e=b.get(key(c.fen()));if(e&&i>1){r=e.mehr?e.n:`${e.n}, ${e.v}`;t=i+1}});return{name:r,tief:t}};
 
 // ---------- Speicher ----------
-const LEER={v:1,zeit:0,start:0,tac:800,spiel:800,tacN:0,spielN:0,ok:0,mot:{},lin:{},end:{},sieg:{},ana:0,partien:[],falsch:[],eigen:[],gesehen:[],tage:{},verlauf:[],rush:0,ton:true,lauf:null,pause:null};
+const LEER={v:1,zeit:0,start:0,tac:800,spiel:800,tacN:0,spielN:0,ok:0,mot:{},lin:{},end:{},sieg:{},ana:0,partien:[],falsch:[],eigen:[],gesehen:[],tage:{},verlauf:[],rush:0,ton:true,warten:false,lauf:null,pause:null};
 let S=structuredClone(LEER);const LS='schach1500';
 try{const x=JSON.parse(localStorage.getItem(LS));if(x)S={...S,...x}}catch{}
 let wolke=null,wolkeAlt=null,wolkeT,wolkeBusy=false;
@@ -53,19 +54,23 @@ const zugTon=m=>ton(m.captured?'nimm':'zug');
 // ---------- Rahmen ----------
 const app=$('#app');let brett,sitzung=null,lauf=0; // lauf: entwertet alte Zeitgeber
 const REITER=['start','eroeffnungen','taktik','spielen','endspiele'];
-const IC={zur:'M15 5l-7 7 7 7',tipp:'M9 18h6M10 21h4M12 3a6 6 0 00-4 10.500c.8.8 1 1.500 1 2.500h6c0-1 .2-1.700 1-2.500A6 6 0 0012 3z',undo:'M9 6L4 11l5 5M4 11h10a6 6 0 010 12',wert:'M5 21V10M12 21V3M19 21v-7',auf:'M6 21V4h12l-3 4 3 4H6',weiter:'M9 5l7 7-7 7',start:'M18 5l-7 7 7 7M6 5v14',fehler:'M12 3l10 18H2zM12 10v5M12 18v.5',auge:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6',lupe:'M10 4a6 6 0 100 12 6 6 0 000-12M15 15l6 6',neu:'M20 11a8 8 0 10-2 6M20 4v7h-7',buch:'M4 4h7l1 1 1-1h7v15h-7l-1 1-1-1H4zM12 5v15',liste:'M5 6h14M5 12h14M5 18h14',stern:'M12 3l3 6 6 1-4.500 4 1 6-5.500-3-5.500 3 1-6L3 10l6-1z'};
+const IC={zur:'M15 5l-7 7 7 7',tipp:'M9 18h6M10 21h4M12 3a6 6 0 00-4 10.500c.8.8 1 1.500 1 2.500h6c0-1 .2-1.700 1-2.500A6 6 0 0012 3z',undo:'M9 6L4 11l5 5M4 11h10a6 6 0 010 12',wert:'M5 21V10M12 21V3M19 21v-7',auf:'M6 21V4h12l-3 4 3 4H6',weiter:'M9 5l7 7-7 7',start:'M18 5l-7 7 7 7M6 5v14',fehler:'M12 3l10 18H2zM12 10v5M12 18v.5',auge:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6',lupe:'M10 4a6 6 0 100 12 6 6 0 000-12M15 15l6 6',neu:'M20 11a8 8 0 10-2 6M20 4v7h-7',buch:'M4 4h7l1 1 1-1h7v15h-7l-1 1-1-1H4zM12 5v15',sprech:'M4 5h16v11h-9l-5 4v-4H4z',liste:'M5 6h14M5 12h14M5 18h14',stern:'M12 3l3 6 6 1-4.500 4 1 6-5.500-3-5.500 3 1-6L3 10l6-1z'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 // Knopf in der festen Leiste: Aktion, Symbol, Text, hervorgehoben
 const kb=(a,i,t,h)=>`<button data-a="${a}" class="${h?'haupt':''}">${h?'':ic(i)}<span>${t}</span></button>`;
 let messer=null;
+function messen(){messer?.disconnect();messer=new ResizeObserver(passe);messer.observe($('#sp'));if($('#ex'))messer.observe($('#ex'));passe()}
+// Lehransicht: Brett oben, darunter (oder daneben) eine Tafel, die für sich scrollt
+function rahmen(h){document.body.classList.add('imspiel');app.innerHTML=`<div id="sp" class="lehr">${h}</div>`;brett=new Board($('#b'),m=>sitzung?.zug?.(m));messen()}
 // Brettansicht: füllt genau den Bildschirm, scrollt nie. Das Brett bekommt den größten Platz, der ganz hineinpasst.
 function brettSeite({zur,titel,unter='',ex='',leiste=false,spieler=false,coach='knight white'}){
   document.body.classList.add('imspiel');
   app.innerHTML=`<div id="sp"><header class="kz"><button data-a="${zur}" aria-label="Zurück">${ic('zur')}</button><div><h1>${titel}</h1><p id="ts">${unter}</p></div></header><div id="ex">${ex}</div><div class="coach"><i class="pc ${coach}"></i><div id="m" class="meld" role="status"></div></div><div class="bs">${spieler?'<div class="spl" id="so"></div>':''}<div class="br">${leiste?'<div class="wert aus" id="wert"><i></i><span></span></div>':''}<div id="b"></div></div>${spieler?'<div class="spl" id="su"></div>':''}</div><div id="zl" class="zuege"></div><div id="kn"></div></div>`;
-  brett=new Board($('#b'),m=>sitzung?.zug?.(m));messer?.disconnect();messer=new ResizeObserver(passe);messer.observe($('#sp'));messer.observe($('#ex'));passe()}
+  brett=new Board($('#b'),m=>sitzung?.zug?.(m));messen()}
 function passe(){const sp=$('#sp');if(!sp)return;const st=getComputedStyle(sp),W=sp.clientWidth-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight),H=sp.clientHeight-parseFloat(st.paddingTop)-parseFloat(st.paddingBottom);
   const quer=W>=520&&W>H*1.02;const lw=$('#wert:not(.aus)')?26:0,h=q=>$(q)?.offsetHeight||0,sl=$('#so')?2:0;let s;
   sp.classList.toggle('quer',quer);
+  if(sp.classList.contains('lehr')){const eng=H<520;sp.classList.toggle('eng',eng);s=quer?Math.min(H,W-lw-Math.max(290,Math.min(W*.38,480))-20):Math.min(W-lw,720,H-h('.kz')-h('#zl')-h('#kn')-Math.max(H<560?120:170,H*.27));s=Math.max(160,Math.floor(s/8)*8);sp.style.setProperty('--s',s+'px');sp.style.setProperty('--lw',lw+'px');return}
   if(quer){const eng=H<520;sp.classList.toggle('eng',eng);s=Math.min(H-(eng?0:sl*44),W-lw-Math.max(270,Math.min(W*.32,400))-20)}
   else{const fest=h('.kz')+h('#ex')+40+66;const voll=H-fest-sl*40-92-12;const eng=voll<Math.min(W-lw,560);sp.classList.toggle('eng',eng);s=Math.min(W-lw,eng?H-fest-(H<600?62:88)-4:voll)}
   s=Math.max(160,Math.floor(s/8)*8);sp.style.setProperty('--s',s+'px');sp.style.setProperty('--lw',lw+'px')}
@@ -86,66 +91,40 @@ function zaehler(k){const[a,p]=k.split(':');if(a=='m')return S.mot[p]||0;if(a=='
 const faellig=()=>Object.entries(S.lin).filter(([i,x])=>LIN.has(i)&&x.d<=tag()).map(([i])=>i);
 const etappe=()=>{const i=WEG.findIndex(w=>w.elo>S.start&&w.a.some(a=>zaehler(a[1])<a[2]));return i<0?WEG.length-1:i};
 function startSeite(){const h=heute(),f=faellig(),et=etappe(),w=WEG[et],x=e=>Math.max(0,Math.min(100,(e-400)/1100*100));
-  const naechste=naechsteLinie();const s=serie();
-  const held=f.length?{o:LIN.get(f[0]).o,t:`${f.length} ${f.length==1?'Variante':'Varianten'} auffrischen`,d:'Heute fällig, dauert nur ein paar Minuten',k:'wdh',b:'Wiederholen'}:naechste?{o:naechste.o,t:naechste.o.n,d:naechste.l.n,k:`lern|${naechste.l.id}`,b:'Jetzt lernen'}:null;
-  app.innerHTML=`<div class="seite"><header class="kopf"><h1>Dein Weg zu 1500</h1><p>${s?`${s} ${s==1?'Tag':'Tage'} in Folge trainiert`:'Leg los mit deiner ersten Lektion'}</p></header>
-  <div class="oben">${held?`<button class="held" data-a="${held.k}">${mini(held.o)}<span><small>${f.length?'Wiederholung':'Nächste Lektion'}</small><strong>${esc(held.t)}</strong><small>${esc(held.d)}</small><b>${held.b}</b></span></button>`:''}
-  <section class="weg"><div class="skala"><i class="fuell" style="width:${x(S.spiel)}%"></i>${WEG.map((q,i)=>`<b class="${i<et?'fertig':i==et?'jetzt':''}" style="left:${x(q.elo)}%">${q.elo}</b>`).join('')}</div>
-  <div class="zahlen"><div><strong>${S.spiel}</strong><span>Partien</span></div><div><strong>${S.tac}</strong><span>Taktik</span></div></div>${kurve()}<p class="klein">Schätzwerte dieser App, nicht deine Chess.com-Wertung.</p></section></div>
-  <h2>Heute trainieren</h2><div class="kacheln">${[['tak|mix','bishop black','Taktik',`${h.t} von 10 gelöst`,h.t>=10,'a'],['geh|spielen','queen white','Spielen',h.p?'Heute gespielt':'Eine Partie',h.p>0,'b'],['tak|sturm','knight black','Taktik-Sturm',`Rekord: ${S.rush}`,false,'c'],['geh|endspiele','rook white','Endspiele',`${ENDSPIELE.filter(e=>S.end[e.id]).length} von ${ENDSPIELE.length} geschafft`,false,'d']].map(([k,p,t,d,ok,c])=>`<button class="kachel ${c}" data-a="${k}"><i class="pc ${p}"></i><strong>${t}</strong><small>${d}</small>${ok?haken:''}</button>`).join('')}</div>
+  const naechste=naechsteLinie();const s=serie();const p=S.pause||S.lauf;
+  app.innerHTML=`<div class="seite"><header class="kopf"><h1>Was willst du heute lernen?</h1><p>${s?`${s} ${s==1?'Tag':'Tage'} in Folge trainiert`:'Zwei Wege, die dich wirklich weiterbringen'}</p></header>
+  <div class="zwei">${naechste?`<button class="haupt-k a" data-a="lern|${naechste.l.id}">${mini(naechste.o)}<span><strong>Eröffnungen verstehen</strong><small>Jeder Zug erklärt: warum er gut ist, welche Fehler passieren und was du tust, wenn der Gegner abweicht.</small><em>Weiter mit: ${esc(naechste.o.n)}, ${esc(naechste.l.n)}</em></span></button>`:''}
+  <button class="haupt-k b" data-a="${p?'fort':'geh|spielen'}">${miniBrett(TRFEN,false)}<span><strong>Mit Trainer spielen</strong><small>Ein starker Gegner. Nach jedem Zug erfährst du, ob er gut war, was besser ist und worauf du achten musst.</small><em>${p?`Partie fortsetzen, Zug ${Math.ceil((p.m.length+1)/2)}`:'Neue Partie'}</em></span></button></div>
+  <div class="reihe neben"><button data-a="geh|eroeffnungen">Alle Eröffnungen</button>${f.length?`<button data-a="wdh">${f.length} ${f.length==1?'Variante':'Varianten'} wiederholen</button>`:''}</div>
+  <h2>Dazu passend trainieren</h2><div class="kacheln">${[['tak|mix','bishop black','Taktik',`${h.t} von 10 heute`,h.t>=10,'a'],['tak|eigen','queen white','Deine Fehler',S.eigen.length?`${S.eigen.length} aus Partien`:'Noch keine',false,'b'],['tak|sturm','knight black','Taktik-Sturm',`Rekord: ${S.rush}`,false,'c'],['geh|endspiele','rook white','Endspiele',`${ENDSPIELE.filter(e=>S.end[e.id]).length} von ${ENDSPIELE.length} geschafft`,false,'d']].map(([k,p,t,d,ok,c])=>`<button class="kachel ${c}" data-a="${k}" ${k=='tak|eigen'&&!S.eigen.length?'disabled':''}><i class="pc ${p}"></i><strong>${t}</strong><small>${d}</small>${ok?haken:''}</button>`).join('')}</div>
+  <h2>Dein Weg zu 1500</h2><section class="weg"><div class="skala"><i class="fuell" style="width:${x(S.spiel)}%"></i>${WEG.map((q,i)=>`<b class="${i<et?'fertig':i==et?'jetzt':''}" style="left:${x(q.elo)}%">${q.elo}</b>`).join('')}</div>
+  <div class="zahlen"><div><strong>${S.spiel}</strong><span>Partien</span></div><div><strong>${S.tac}</strong><span>Taktik</span></div></div>${kurve()}<p class="klein">Schätzwerte dieser App, nicht deine Chess.com-Wertung.</p></section>
   <h2>Etappe bis ${w.elo}: ${w.t}</h2><p>${w.d}</p><div class="liste">${w.a.map(([t,k,z,r])=>{const n=Math.min(z,zaehler(k));const m=k[0]=='m'?`tak|${k.slice(2)}`:`geh|${r}`;return `<button class="zeile${n>=z?' ok':''}" data-a="${m}"><span><strong>${t}</strong>${balken(n,z)}</span><em>${n} / ${z}</em></button>`}).join('')}</div>
   <details><summary>Einstellungen und Sicherung</summary><p><label class="schalter"><input type="checkbox" id="ton" ${S.ton?'checked':''}> Töne</label></p><p>Sichere deinen Lernstand als Text oder übertrage ihn auf ein anderes Gerät.</p><div class="reihe"><button data-a="kopie">Lernstand kopieren</button><button data-a="einspielen">Eingefügten Text laden</button></div><textarea id="sicher" rows="3" aria-label="Gesicherter Lernstand" placeholder="Gesicherten Text hier einfügen"></textarea><p id="m" class="meld"></p><p class="klein">Schachcomputer: Stockfish 19 (GPLv3). Figuren: Colin M. L. Burnett. Regeln: chess.js.</p></details></div>`;
   $('#ton').onchange=e=>{S.ton=e.target.checked;sichern()}}
 const haken='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5L19 7"/></svg>';
 function kurve(){const v=S.verlauf;if(v.length<3)return'';const a=v.map(x=>x[1]),mi=Math.min(...a)-20,ma=Math.max(...a)+20;const P=v.map((x,i)=>`${(i/(v.length-1)*300).toFixed(1)},${(60-(x[1]-mi)/(ma-mi)*56-2).toFixed(1)}`).join(' ');return `<svg class="kurve" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Verlauf deiner Partiewertung von ${a[0]} bis ${a.at(-1)}"><polyline points="${P}"/></svg><p class="klein">Partiewertung über die letzten ${v.length} gewerteten Partien</p>`}
+const TRFEN='r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
 function naechsteLinie(){const ids=[...START_REP,...EROEFF.filter(o=>!START_REP.includes(o.id)).sort((a,b)=>a.st-b.st).map(o=>o.id)];for(const i of ids){const o=EROEFF.find(o=>o.id==i);const l=o.lin.find(l=>!S.lin[l.id]);if(l)return{o,l}}return null}
 
 // ---------- Eröffnungen ----------
-let fi={s:'alle',q:''};
+let fi={s:'alle',q:''};const AUSF=['italienisch','londoner','damengambit','wiener','carokann','zweispringer','slawisch','koenigsindisch','franzoesisch','skandinavisch'];
 function eroeffSeite(){const f=faellig(),g=Object.values(S.lin).filter(x=>x.b>=1).length;
-  app.innerHTML=`<div class="seite"><header class="kopf"><h1>Eröffnungen</h1><p>${EROEFF.length} Kurse, ${LIN.size} Varianten, ${g} gelernt</p></header>
+  app.innerHTML=`<div class="seite"><header class="kopf"><h1>Eröffnungen verstehen</h1><p>${EROEFF.length} Eröffnungen, ${LIN.size} Varianten, ${g} sicher gelernt. Zu jedem Zug bekommst du das Warum, die typischen Fehler und Antworten auf andere Gegnerzüge.</p></header>
   ${f.length?`<button class="gross-k" data-a="wdh">${f.length} fällige ${f.length==1?'Variante':'Varianten'} wiederholen</button>`:''}
   <div class="filter"><input id="suche" type="search" placeholder="Eröffnung suchen" aria-label="Eröffnung suchen" value="${esc(fi.q)}"><div class="wahl" role="group" aria-label="Farbe">${[['alle','Alle'],['w','Weiß'],['b','Schwarz']].map(([k,t])=>`<button data-a="farbe|${k}" aria-pressed="${fi.s==k}">${t}</button>`).join('')}</div></div><div id="ol"></div></div>`;
   $('#suche').oninput=e=>{fi.q=e.target.value;ol()};ol()}
 function ol(){const q=fi.q.trim().toLowerCase();const L=EROEFF.filter(o=>(fi.s=='alle'||o.s==fi.s)&&(!q||(o.n+' '+o.eco+' '+o.lin.map(l=>l.n).join(' ')).toLowerCase().includes(q)));
   const k=o=>{const n=o.lin.filter(l=>S.lin[l.id]?.b>=1).length;return `<button class="karte" data-a="kurs|${o.id}">${mini(o)}<span><strong>${esc(o.n)}</strong><small>${o.s=='w'?'Weiß':'Schwarz'}${o.eco!='-'?', '+o.eco:''}, ${['leicht','mittel','anspruchsvoll'][o.st-1]}</small>${balken(n,o.lin.length)}<small>${n} von ${o.lin.length} gelernt</small></span></button>`};
-  const e=!q?L.filter(o=>START_REP.includes(o.id)):[];const r=L.filter(o=>!e.includes(o));
-  $('#ol').innerHTML=(e.length?`<h2>Damit anfangen</h2><div class="karten">${e.map(k).join('')}</div><h2>Alle weiteren</h2>`:'')+(r.length?`<div class="karten">${r.sort((a,b)=>a.st-b.st).map(k).join('')}</div>`:e.length?'':'<p>Nichts gefunden. Versuch es mit einem anderen Namen oder dem ECO-Code, zum Beispiel C50.</p>')}
+  const e=!q?AUSF.map(i=>L.find(o=>o.id==i)).filter(Boolean):[];const r=L.filter(o=>!e.includes(o));
+  $('#ol').innerHTML=(e.length?`<h2>Besonders ausführlich erklärt</h2><div class="karten">${e.map(k).join('')}</div><h2>Alle weiteren</h2>`:'')+(r.length?`<div class="karten">${r.sort((a,b)=>a.st-b.st).map(k).join('')}</div>`:e.length?'':'<p>Nichts gefunden. Versuch es mit einem anderen Namen oder dem ECO-Code, zum Beispiel C50.</p>')}
 const miniC={};function mini(o){if(miniC[o.id])return miniC[o.id];const c=new Chess();const z=o.lin[0].z;for(const m of z.slice(0,Math.min(z.length,o.id.startsWith('fallen')?6:7)))c.move(m.s);return miniC[o.id]=miniBrett(c.fen(),o.s=='b')}
 function miniBrett(fen,flip){const N={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};let h='';const b=new Chess(fen).board();b.forEach((r,y)=>r.forEach((p,x)=>{if(p){const X=flip?7-x:x,Y=flip?7-y:y;h+=`<i class="pc ${N[p.type]} ${p.color=='w'?'white':'black'}" style="left:${X*12.5}%;top:${Y*12.5}%"></i>`}}));return `<span class="mini">${h}</span>`}
 function kursSeite(id){const o=EROEFF.find(o=>o.id==id);document.body.classList.remove('imspiel');sitzung={art:'kurs'};
-  app.innerHTML=`<div class="seite"><button class="zur" data-a="geh|eroeffnungen">Alle Eröffnungen</button><div class="kurs">${mini(o)}<div><h1>${esc(o.n)}</h1><p>${esc(o.d)}</p></div></div><ul class="ideen">${o.ideen.map(i=>`<li>${esc(i)}</li>`).join('')}</ul><h2>Varianten</h2><div class="liste zwei">${o.lin.map(l=>{const s=S.lin[l.id];return `<div class="var"><div><strong>${esc(l.n)}</strong><small>${s?s.b>=1?`Gelernt, nächste Wiederholung ${s.d<=tag()?'heute':'am '+datum(s.d)}`:'Angefangen':`${Math.ceil(l.z.length/2)} Züge`}</small></div><div class="reihe"><button class="${s?'':'haupt'}" data-a="lern|${l.id}">Lernen</button><button class="${s?'haupt':''}" data-a="ueb|${l.id}">Üben</button></div></div>`}).join('')}</div></div>`;scrollTo(0,0)}
+  app.innerHTML=`<div class="seite"><button class="zur" data-a="geh|eroeffnungen">Alle Eröffnungen</button><div class="kurs">${mini(o)}<div><h1>${esc(o.n)}</h1><p>${esc(o.d)}</p></div></div><ul class="ideen">${o.ideen.map(i=>`<li>${esc(i)}</li>`).join('')}</ul><h2>Varianten</h2><div class="liste zwei">${o.lin.map(l=>{const s=S.lin[l.id];return `<div class="var"><div><strong>${esc(l.n)}</strong><small>${s?s.b>=1?`Gelernt, nächste Wiederholung ${s.d<=tag()?'heute':'am '+datum(s.d)}`:'Angefangen':`${Math.ceil(l.z.length/2)} Züge`}${erklaertAusfuehrlich(o,l)?', besonders ausführlich':''}</small></div><div class="reihe"><button class="${s?'':'haupt'}" data-a="lern|${l.id}">Verstehen</button><button class="${s?'haupt':''}" data-a="ueb|${l.id}">Üben</button></div></div>`}).join('')}</div></div>`;scrollTo(0,0)}
 const datum=d=>{const[y,m,t]=d.split('-');return `${+t}.${+m}.`};
 
-// Eine Variante lernen (mit Pfeil) oder üben (ohne Hilfe)
-function linie(id,lernen,rest=null){const{o,l}=LIN.get(id);const my=++lauf;
-  brettSeite({zur:`kurs|${o.id}`,titel:esc(l.n),unter:lernen?'Lernen: Folge dem Pfeil':rest?.length?`Üben, danach noch ${rest.length}`:'Üben: Spiel aus dem Kopf',ex:balken(0,1),coach:o.s=='w'?'knight white':'knight black'});
-  brett.setFlip(o.s=='b');const c=new Chess();let i=0,fehler=0,hilf=0,last=null,zeig=0;
-  const kn=knoepfe;let davor='';
-  const malen=()=>{$('#ex .balken i').style.width=i/l.z.length*100+'%';let h='';l.z.slice(0,Math.max(i,zeig)).forEach((z,k)=>{if(k%2==0)h+=`<b>${k/2+1}.</b>`;h+=`<span class="${k==i-1?'an':''}">${de(z.s)}</span>`});$('#zl').innerHTML=h;ende()};
-  const pf=()=>{const t=new Chess(c.fen()).move(l.z[i].s);return[[t.from,t.to,'gut']]};
-  async function weiter(){if(my!=lauf)return;malen();if(i>=l.z.length)return fertig();
-    if(c.turn()!=o.s){sitzung.wart=true;brett.show(c,{last});await wait(i?(lernen?900:450):350);if(my!=lauf)return;const z=l.z[i];last=c.move(z.s);zugTon(last);i++;davor=z.k?`${o.s=='w'?'Schwarz':'Weiß'} spielt ${de(z.s)}: ${esc(z.k)}<br>`:'';return weiter()}
-    sitzung.wart=false;brett.show(c,{last,can:o.s,arrows:lernen?pf():[]});
-    if(lernen){const z=l.z[i];melde(`${davor}<strong>Dein Zug: ${de(z.s)}</strong> ${esc(kommentar(z,o))}`)}else if(!i)melde(`<strong>Du spielst ${o.s=='w'?'Weiß':'Schwarz'}.</strong> Was ist dein erster Zug?`);else if(davor)melde(`${davor}<strong>Du bist am Zug.</strong>`);
-    kn((i>1?kb('lneu','neu','Von vorn'):'')+(lernen?kb(`ueb|${id}`,'auge','Gleich üben'):kb('ltipp','tipp','Zug zeigen')))}
-  function fertig(){ton('ende');brett.show(c,{last});const s=S.lin[id]||{b:0,d:tag()};plus('o');
-    if(lernen){if(!S.lin[id])S.lin[id]={b:0,d:tag()};melde('<strong>Durchgespielt.</strong> Jetzt einmal ohne Pfeile, dann sitzt die Variante.','gut');kn(kb(`kurs|${o.id}`,'buch','Kurs')+kb(`ueb|${id}`,'','Jetzt üben',1))}
-    else{const f=fehler+hilf;const b=f==0?Math.min(6,s.b+1):f<=1?Math.max(1,s.b):0;S.lin[id]={b,d:b?plusTage([1,1,3,7,14,30,60][b]):tag()};
-      melde(f==0?`<strong>Fehlerfrei.</strong> Nächste Wiederholung am ${datum(S.lin[id].d)}`:f<=1?'<strong>Fast perfekt.</strong> Morgen noch einmal.':`<strong>${f} Fehler.</strong> Versuch es gleich noch einmal.`,f<=1?'gut':'falsch');
-      const sp=!c.isGameOver();const n=o.lin.find(l=>!S.lin[l.id]);kn(kb(`kurs|${o.id}`,'buch','Kurs')+(sp&&!rest?.length?kb('abhier','weiter','Weiterspielen'):'')+(rest?.length?kb('wdhw','','Nächste Variante',1):f>1||!n?kb(`ueb|${id}`,'','Noch einmal',1):kb(`lern|${n.id}`,'','Nächste lernen',1)))}
-    sichern()}
-  sitzung={art:'linie',rest,neu:()=>linie(id,lernen,rest),fen:()=>c.fen(),farbe:o.s,verl:()=>c.history(),tipp(){hilf++;brett.show(c,{last,can:o.s,arrows:pf()});const z=l.z[i];melde(`<strong>${de(z.s)}</strong> ${esc(kommentar(z,o))}`,'tipp')},
-    zug(m){if(this.wart||i>=l.z.length)return;const soll=l.z[i];const t=new Chess(c.fen()).move(m);
-      if(t.san==soll.s)
-        {last=c.move(m);zugTon(last);i++;this.f=false;const z=soll;brett.show(c,{last});if(!lernen)melde(`<strong>Richtig: ${de(z.s)}</strong> ${esc(kommentar(z,o))}`,'gut');weiter()}
-      else{ton('falsch');const n=new Chess(c.fen());n.move(m);const auch=[...LIN.values()].some(x=>x.o==o&&x.l!=l&&passt(x.l,n.fen()));brett.refresh();
-        if(auch){melde(`<strong>${de(t.san)} ist auch gut,</strong> gehört aber zu einer anderen Variante dieses Kurses. Hier geht es um „${esc(l.n)}“.`);brett.show(c,{last,can:o.s,arrows:lernen?pf():[]});return}
-        if(!lernen){fehler++;this.f=true}brett.show(c,{last,can:o.s,arrows:pf()});melde(`<strong>${de(t.san)} passt hier nicht.</strong> Richtig ist ${de(soll.s)}. ${esc(kommentar(soll,o))}`,'falsch')}}};
-  malen();weiter()}
 const ende=()=>{const z=$('#zl');if(!z)return;const a=$('.an',z);if(a){const r=a.getBoundingClientRect(),q=z.getBoundingClientRect();z.scrollLeft+=r.left-q.left-q.width/2+r.width/2;z.scrollTop+=r.top-q.top-q.height/2}else{z.scrollLeft=1e5;z.scrollTop=1e5}};
-const passt=(l,fen)=>{const c=new Chess();const k=key(fen);for(const z of l.z){c.move(z.s);if(key(c.fen())==k)return true}return false};
-
 
 // ---------- Taktik ----------
 let AUF=null;async function aufgaben(){if(AUF)return AUF;const r=await fetch(new URL('aufgaben.json',import.meta.url));if(!r.ok)throw new Error(r.status);return AUF=await r.json()}
@@ -196,13 +175,13 @@ function naechsteEigen(){const s=sitzung,my=++lauf;const e=S.eigen[0];if(!e){mel
 
 // ---------- Spielen ----------
 const gew=cp=>50+50*(2/(1+Math.exp(-.00368208*Math.max(-1500,Math.min(1500,cp))))-1);
-let wahl={st:null,f:'w'};
-function spielSeite(){if(S.lauf)return partie(S.lauf);if(wahl.st==null)wahl.st=STUFEN.reduce((a,s)=>Math.abs(s.elo-S.spiel)<Math.abs(STUFEN[a].elo-S.spiel)?s.id:a,0);
-  app.innerHTML=`<div class="seite"><header class="kopf"><h1>Spielen</h1><p>Deine Wertung: ${S.spiel}</p></header>${S.pause?`<button class="gross-k" data-a="fort">Partie fortsetzen<small>Gegen ${STUFEN[S.pause.st].name}, Zug ${Math.ceil((S.pause.m.length+1)/2)}</small></button>`:''}<h2>Gegner</h2><div class="gegner">${STUFEN.map(s=>`<button data-a="stufe|${s.id}" aria-pressed="${wahl.st==s.id}"><i class="pc ${FIG[s.id]}"></i><strong>${s.name}</strong><em>etwa ${s.elo}</em><small>${s.txt}</small>${S.sieg[s.elo]?`<small>${S.sieg[s.elo]}-mal besiegt</small>`:''}</button>`).join('')}</div>
+let wahl={st:null,f:'w',tr:1};
+function spielSeite(){if(S.lauf)return S.lauf.tr?trainer(S.lauf):partie(S.lauf);if(wahl.st==null)wahl.st=9;
+  app.innerHTML=`<div class="seite"><header class="kopf"><h1>Mit Trainer spielen</h1><p>Du ziehst, dein Gegner antwortet, und der Trainer erklärt dir jeden deiner Züge.</p></header>${S.pause?`<button class="gross-k" data-a="fort">Partie fortsetzen<small>${S.pause.tr?'Mit Trainer gegen':'Gegen'} ${STUFEN[S.pause.st].name}, Zug ${Math.ceil((S.pause.m.length+1)/2)}</small></button>`:''}<div class="wahl tr">${[[1,'Mit Trainer'],[0,'Ohne Hilfe, gewertet']].map(([k,t])=>`<button data-a="trwahl|${k}" aria-pressed="${wahl.tr==k}">${t}</button>`).join('')}</div><h2>Gegner</h2><div class="gegner">${[...STUFEN].reverse().map(s=>`<button data-a="stufe|${s.id}" aria-pressed="${wahl.st==s.id}"><i class="pc ${FIG[s.id]}"></i><strong>${s.name}</strong><em>${s.txt2||'etwa '+s.elo}</em><small>${s.txt}</small>${S.sieg[s.elo]?`<small>${S.sieg[s.elo]}-mal besiegt</small>`:''}</button>`).join('')}</div>
   <h2>Deine Farbe</h2><div class="wahl">${[['w','Weiß'],['b','Schwarz'],['z','Zufall']].map(([k,t])=>`<button data-a="pfarbe|${k}" aria-pressed="${wahl.f==k}">${t}</button>`).join('')}</div><button class="gross-k" data-a="neu">Partie starten</button>
   <h2>Partien analysieren</h2>${S.partien.length?`<div class="liste">${S.partien.map((p,i)=>`<button class="zeile" data-a="ana|${i}"><span class="erg ${p.e==1?'s':p.e==0?'n':'r'}">${p.e==1?'Sieg':p.e==0?'Niederlage':p.e==.5?'Remis':'Import'}</span><span><strong>${esc(p.g)}</strong><small>${datum(p.d)} ${esc(p.o||'')}, ${Math.ceil(p.m.length/2)} Züge${p.q!=null?`, Genauigkeit ${p.q} %`:''}</small></span>${pfeil}</button>`).join('')}</div>`:'<p>Nach deiner ersten Partie findest du sie hier wieder.</p>'}
   <details><summary>Partie von Chess.com oder Lichess einfügen</summary><p>Auf Chess.com: Partie öffnen, Teilen, PGN kopieren. Hier einfügen und deine Farbe wählen.</p><textarea id="pgn" rows="5" aria-label="PGN der Partie" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea><div class="reihe"><button data-a="pgn|w">Ich hatte Weiß</button><button data-a="pgn|b">Ich hatte Schwarz</button></div><p id="m" class="meld"></p></details></div>`;motorStart().catch(()=>{})}
-const FIG=['pawn white','pawn black','knight white','knight black','bishop white','rook black','queen white','king black'];const ZIEL={matt:'mattsetzen',dame:'Bauern umwandeln',remis:'Remis halten'};
+const FIG=['pawn white','pawn black','knight white','knight black','bishop white','rook black','queen white','king black','rook white','queen black','king white'];const ZIEL={matt:'mattsetzen',dame:'Bauern umwandeln',remis:'Remis halten'};
 const PW={p:1,n:3,b:3,r:5,q:9},PN={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen'};
 function beute(c,f){const n={p:8,n:2,b:2,r:2,q:1};let d=0;for(const p of c.board().flat())if(p&&p.type!='k'){d+=(p.color==f?1:-1)*PW[p.type];if(p.color!=f)n[p.type]--}const g=f=='w'?'black':'white';return `<span class="beute">${['q','r','b','n','p'].map(t=>`<i class="pc ${PN[t]} ${g}"></i>`.repeat(Math.max(0,n[t]))).join('')}${d>0?`<em>+${d}</em>`:''}</span>`}
 const ENDE=c=>c.isCheckmate()?'Matt':c.isStalemate()?'Patt':c.isInsufficientMaterial()?'zu wenig Material':c.isThreefoldRepetition()?'dreifache Wiederholung':'50-Züge-Regel';
@@ -212,7 +191,7 @@ function partie(p){const my=++lauf;const st=p.end?{name:'Stockfish',elo:0}:STUFE
   const c=new Chess(p.start||START);let last=null;for(const m of p.m)last=c.move(m);brett.setFlip(p.f=='b');let denkt=false,aus=false,blick=null;
   const regeln=eg?eg.t.join(' '):'';
   const vor=()=>p.basis||0;
-  const malen=()=>{const h=c.history();let t='';const s0=new Chess(p.start||START).turn()=='b'?1:0;h.forEach((s,k)=>{if((k+s0)%2==0||!k)t+=`<b>${((k+s0)>>1)+1}.${(k+s0)%2?'..':''}</b>`;t+=`<button data-a="blick|${k+1}" class="${(blick??h.length)==k+1?'an':''}">${de(s)}</button>`});$('#zl').innerHTML=t;ende();if(!eg){const o=p.start?null:eroeffName(h).name;$('#ts').textContent=o||'Freie Eröffnung';const q=c;$('#so').innerHTML=`<i class="pc ${FIG[st.id]}"></i><strong>${st.name}</strong><small>${st.elo}</small>${beute(q,p.f=='w'?'b':'w')}`;$('#su').innerHTML=`<i class="pc pawn ${p.f=='w'?'white':'black'}"></i><strong>Du</strong><small>${S.spiel}</small>${beute(q,p.f)}`}
+  const malen=()=>{const h=c.history();let t='';const s0=new Chess(p.start||START).turn()=='b'?1:0;h.forEach((s,k)=>{if((k+s0)%2==0||!k)t+=`<b>${((k+s0)>>1)+1}.${(k+s0)%2?'..':''}</b>`;t+=`<button data-a="blick|${k+1}" class="${(blick??h.length)==k+1?'an':''}">${de(s)}</button>`});$('#zl').innerHTML=t;ende();if(!eg){const o=p.start?null:eroeffName(h).name;$('#ts').textContent=o||'Freie Eröffnung';const q=c;$('#so').innerHTML=`<i class="pc ${FIG[st.id]}"></i><strong>${st.name}</strong><small>${st.txt2||st.elo}</small>${beute(q,p.f=='w'?'b':'w')}`;$('#su').innerHTML=`<i class="pc pawn ${p.f=='w'?'white':'black'}"></i><strong>Du</strong><small>${S.spiel}</small>${beute(q,p.f)}`}
     if(!aus)knoepfe(kb('ptipp','tipp','Tipp')+kb('prueck','undo','Zurück')+(eg?kb('egregel','buch','Regeln')+kb('egneu','neu','Neu'):kb('pwert','wert',p.leiste?'Wert aus':'Wert an')+kb('pauf','auf','Aufgeben')))};
   const zeig=()=>{if(blick!=null){const x=new Chess(p.start||START);let l=null;c.history().slice(0,blick).forEach(m=>l=x.move(m));brett.show(x,{last:l})}else brett.show(c,{last,can:aus||denkt?null:p.f});malen()};
   const bewerte=async()=>{const w=$('#wert');if(!w)return;w.classList.toggle('aus',!p.leiste);passe();if(!p.leiste||aus)return;try{const f=c.fen();const r=await denk(f,{nodes:60000});if(my!=lauf||c.fen()!=f||!$('#wert'))return;const l=r.linien[0];if(!l)return;const cp=c.turn()=='w'?l.cp:-l.cp;wertleiste(cp,l.matt)}catch{}};
@@ -256,7 +235,7 @@ async function analyse(i){const p=S.partien[i];if(!p)return geh('spielen');const
   const pt=P.map((q,x)=>`${(x/(P.length-1)*300).toFixed(1)},${(60-gew(q.cp)*.6).toFixed(1)}`).join(' ');$('#gr').innerHTML=`<svg class="graf" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Verlauf der Bewertung"><polygon points="0,60 ${pt} 300,60"/><line x1="0" x2="0" y1="0" y2="60"/></svg>`;
   $('#gr svg').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();sitzung.schritt('='+Math.round((e.clientX-r.left)/r.width*(P.length-1)))};
   const n=(f,a)=>P.filter(q=>q.v?.color==f&&q.art==a).length;bericht=`<table><thead><tr><th></th><th>Du</th><th>Gegner</th></tr></thead><tbody><tr><td>Genauigkeit</td><td><strong>${p.q} %</strong></td><td>${gen(g)} %</td></tr>${Object.entries(ART).map(([a,t])=>`<tr><td><i class="pkt z-${a}"></i>${t}</td><td>${n(p.f,a)}</td><td>${n(g,a)}</td></tr>`).join('')}</tbody></table>${S.eigen.length?'<button data-a="tak|eigen">Eigene Fehler nachspielen</button>':''}`;zl();zeig()}
-function blatt(h){const d=document.createElement('dialog');d.className='blatt';d.innerHTML=h+'<button class="zu">Schließen</button>';document.body.append(d);d.onclick=e=>{if(e.target==d||e.target.closest('button'))d.close()};d.onclose=()=>d.remove();d.showModal()}
+function blatt(h){const d=document.createElement('dialog');d.className='blatt';d.innerHTML=h+'<button class="zu">Schließen</button>';document.body.append(d);d.onclick=e=>{if(e.target==d||e.target.closest('button'))d.close()};d.onclose=()=>d.remove();d.showModal();return d}
 const folge=(fen,pv)=>{const c=new Chess(fen);return pv.map(u=>zug(c,uci(u))?.san).filter(Boolean).map(de).join(' ')};
 
 // ---------- Endspiele ----------
@@ -264,21 +243,25 @@ function endSeite(){const n=ENDSPIELE.filter(e=>S.end[e.id]).length;app.innerHTM
 
 // ---------- Aktionen ----------
 const AKT={
- los(e){S.start=+e;S.tac=S.spiel=+e;sichern();geh('start')},geh,kurs:id=>{lauf++;kursSeite(id)},lern:id=>linie(id,true),ueb:id=>linie(id,false),
- wdh(){const f=faellig();if(f.length)linie(f[0],false,f.slice(1))},lneu(){sitzung.neu()},egregel(){sitzung.regeln()},bericht(){sitzung.bericht()},pzur(){const p=S.lauf;if(p){S.pause=p;S.lauf=null;sichern()}geh('spielen')},fort(){S.lauf=S.pause;S.pause=null;sichern();zeige()},wdhw(){const r=sitzung.rest;linie(r[0],false,r.slice(1))},ltipp(){sitzung.tipp()},
+ los(e){S.start=+e;S.tac=S.spiel=+e;sichern();geh('start')},geh,kurs:id=>{lauf++;kursSeite(id)},lern:id=>lektion(id),ueb:id=>ueben(id),
+ wdh(){const f=faellig();if(f.length)ueben(f[0],f.slice(1))},vs:i=>vorschau(+i),vz(w){sitzung.vz(w)},vende(){vende()},lweiter(){sitzung.weiter()},lrueck(){sitzung.rueck()},frag(){fragen()},
+ trwahl(k,b){wahl.tr=+k;$$('button',b.parentNode).forEach(x=>x.setAttribute('aria-pressed',x==b))},trneu(){trainer({tr:1,st:sitzung.p.st,f:sitzung.p.f,m:[]})},
+ pmehr(){const s=sitzung,d=blatt(`<h2>Partie</h2><button data-b="wertAn">${s.p.leiste?'Bewertungsleiste ausblenden':'Bewertungsleiste zeigen'}</button><button data-b="wartenAn">${S.warten?'Gegner antwortet wieder sofort':'Nach jedem Zug warten, bis ich weitertippe'}</button><button data-b="auf">Aufgeben</button>`);d.addEventListener('click',e=>{const a=e.target.dataset?.b;if(a=='auf'){const x=blatt('<h2>Wirklich aufgeben?</h2><button data-b="ja">Ja, aufgeben</button>');x.addEventListener('click',q=>{if(q.target.dataset?.b=='ja'&&sitzung==s)s.aufgeben()})}else if(a)s[a]()})},egregel(){sitzung.regeln()},bericht(){sitzung.bericht()},pzur(){const p=S.lauf;if(p){S.pause=p;S.lauf=null;sichern()}geh('spielen')},fort(){S.lauf=S.lauf||S.pause;S.pause=null;sichern();geh('spielen')},wdhw(){const r=sitzung.rest;ueben(r[0],r.slice(1))},ltipp(){sitzung.tipp()},
  farbe(k){fi.s=k;$$('.filter .wahl button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a=='farbe|'+k));ol()},
- abhier(){const v=sitzung.verl();const f=sitzung.farbe;const st=STUFEN.reduce((a,s)=>Math.abs(s.elo-S.spiel)<Math.abs(STUFEN[a].elo-S.spiel)?s.id:a,0);S.lauf={st,f,m:v,basis:v.length};sichern();geh('spielen')},
+ abhier(){const v=sitzung.verl();const f=sitzung.farbe;S.lauf={tr:1,st:wahl.st??9,f,m:v,basis:v.length};sichern();geh('spielen')},
  tak:m=>taktik(m),motiv:motivSeite,tend(){geh('taktik')},ttipp(){sitzung.tipp()},tloes(){sitzung.loesung()},tweiter(){aufgabe(sitzung.A)},eigenw(){naechsteEigen()},
  async tnoch(b){const s=sitzung,my=lauf,f=s.fen();b.disabled=true;melde('Stockfish rechnet …');try{const r=await denk(f,{nodes:200000});if(my!=lauf)return;const l=r.linien[0];melde(l?`Endstellung: ${l.matt?`Matt in ${Math.abs(l.matt)}`:`Vorteil ${(Math.abs(l.cp)/100).toFixed(1).replace('.',',')} für ${(l.cp>0)==(f.split(' ')[1]=='w')?'Weiß':'Schwarz'}`}. So geht es weiter: ${folge(f,l.pv.slice(0,6))}`:'Matt. Die Partie ist zu Ende.')}catch{melde('Die Analyse ist gerade nicht verfügbar.')}},
  stufe(i){wahl.st=+i;$$('.gegner button').forEach((b,x)=>b.setAttribute('aria-pressed',x==i))},pfarbe(k,b){wahl.f=k;$$('button',b.parentNode).forEach(x=>x.setAttribute('aria-pressed',x==b))},
- neu(){const f=wahl.f=='z'?(Math.random()<.5?'w':'b'):wahl.f;partie({st:wahl.st??0,f,m:[]})},
- ptipp(){sitzung.tipp()},prueck(){sitzung.zurueck()},pauf(b){sitzung.aufgeben(b)},pwert(){sitzung.wert()},pweiter(){partie(sitzung.p.end?{...sitzung.p}:S.lauf||sitzung.p)},blick(k){sitzung.blick(+k)},
+ neu(){const f=wahl.f=='z'?(Math.random()<.5?'w':'b'):wahl.f;const st=wahl.st??9;wahl.tr?trainer({tr:1,st,f,m:[]}):partie({st,f,m:[]})},
+ ptipp(){sitzung.tipp()},prueck(){sitzung.zurueck()},pauf(b){sitzung.aufgeben(b)},pwert(){sitzung.wert()},pweiter(){const p=sitzung.p;p.tr?trainer(S.lauf||p):partie(p.end?{...p}:S.lauf||p)},blick(k){sitzung.blick(+k)},
  eg(id){const e=ENDSPIELE.find(e=>e.id==id);partie({end:id,start:e.f,f:e.f.split(' ')[1],m:[]})},egneu(){AKT.eg(sitzung.p.end)},
  ana:i=>analyse(+i),as(w){sitzung.schritt(w)},
  pgn(f){const t=$('#pgn').value.trim();const c=new Chess();try{c.loadPgn(t);if(c.history().length<2)throw 0}catch{return melde('<strong>Das ist keine lesbare Partie.</strong> Kopiere den ganzen PGN-Text mit allen Zügen.','falsch')}
    const h=c.getHeaders();if(h.SetUp=='1'||h.FEN)return melde('Partien mit eigener Startstellung gehen hier nicht.','falsch');const ok=s=>s&&s!='?'?s:'';const g=ok(f=='w'?h.Black:h.White);const r=h.Result;const e=r=='1/2-1/2'?.5:r=='1-0'?(f=='w'?1:0):r=='0-1'?(f=='b'?1:0):null;S.partien.unshift({d:tag(),g:g?`Gegen ${g.slice(0,40)}`:'Eingefügte Partie',e,f,m:c.history(),o:eroeffName(c.history()).name});S.partien.length=Math.min(S.partien.length,25);sichern();analyse(0)},
  async kopie(){const t=JSON.stringify(S);$('#sicher').value=t;try{await navigator.clipboard.writeText(t);melde('Kopiert. Bewahre den Text gut auf.','gut')}catch{$('#sicher').select();melde('Der Text steht im Feld. Kopiere ihn von dort.')}},
  einspielen(){try{const x=JSON.parse($('#sicher').value);if(!x||x.v!=1||!x.lin)throw 0;S={...structuredClone(LEER),...x};sichern();zeige()}catch{melde('<strong>Das ist kein gültiger Lernstand.</strong>','falsch')}}};
-document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(sitzung?.schritt){if(e.key=='ArrowRight')sitzung.schritt('+');if(e.key=='ArrowLeft')sitzung.schritt('-')}});
+let frage=null;(async()=>{try{frage=await window.claude?.use?.('sample')||null}catch{}})();
+init({S:()=>S,sitzung:()=>sitzung,setSitzung:s=>{sitzung=s},lauf:()=>lauf,neuLauf:()=>++lauf,brett:()=>brett,frage:()=>frage,rahmen,kb,ic,ende,passe,sichern,ton,zugTon,denk,botZug,STUFEN,LIN,kommentar,eroeffName,plus,plusTage,tag,datum,wertleiste,ENDE,imBuch:f=>buch().has(key(f))});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(sitzung?.vor){if(e.key=='ArrowRight')sitzung.vz('+');if(e.key=='ArrowLeft')sitzung.vz('-');return}if(sitzung?.schritt){if(e.key=='ArrowRight')sitzung.schritt('+');if(e.key=='ArrowLeft')sitzung.schritt('-')}});
 zeige();
 if('serviceWorker'in navigator&&!window.claude?.use&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

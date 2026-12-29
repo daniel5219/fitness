@@ -27,8 +27,12 @@ export const STUFEN=[
  {id:4,name:'Otto',elo:1200,T:105,rnd:.04,nodes:2000,txt:'Bestraft klare Fehler'},
  {id:5,name:'Mila',elo:1400,T:86,rnd:.026,nodes:3500,txt:'Solider Vereinsspieler'},
  {id:6,name:'Vera',elo:1500,T:75,rnd:.02,nodes:5000,txt:'Dein Ziel: Schlag sie'},
- {id:7,name:'Igor',elo:1700,T:58,rnd:.011,nodes:9000,txt:'Für alle nach 1500'}];
+ {id:7,name:'Igor',elo:1700,T:58,rnd:.011,nodes:9000,txt:'Für alle nach 1500'},
+ {id:8,name:'Rosa',elo:1900,T:34,rnd:.004,nodes:25000,txt:'Starke Vereinsspielerin'},
+ {id:9,name:'Viktor',elo:2200,T:14,rnd:0,nodes:90000,txt:'Richtig stark, macht kaum Fehler'},
+ {id:10,name:'Stockfish',elo:3000,txt2:'volle Stärke',T:0,rnd:0,nodes:450000,txt:'Einer der besten Schachcomputer der Welt'}];
 export async function botZug(chess,st){const ms=chess.moves({verbose:true});
   if(Math.random()<st.rnd){const m=ms[Math.random()*ms.length|0];return m.from+m.to+(m.promotion||'')}
-  const r=await denk(chess.fen(),{nodes:st.nodes,multi:12});const L=r.linien;if(!L.length)return r.best;
+  if(!st.T)return(await denk(chess.fen(),{nodes:st.nodes})).best;
+  const r=await denk(chess.fen(),{nodes:st.nodes,multi:st.id>8?5:12});const L=r.linien;if(!L.length)return r.best;
   const v=x=>Math.max(-1500,Math.min(1500,x.cp));const g=L.map(x=>Math.exp((v(x)-v(L[0]))/st.T));let z=Math.random()*g.reduce((a,b)=>a+b),i=0;while((z-=g[i])>0&&i<g.length-1)i++;return L[i].pv[0]}
