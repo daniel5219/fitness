@@ -5,8 +5,8 @@ const xy=s=>[s.charCodeAt(0)-97,8-s[1]];
 export class Board{
   constructor(el,onMove){
     this.el=el;this.onMove=onMove;this.flip=false;this.els=new Map();this.arrows=[];this.can=null;this.sel=null;
-    el.className='brett';el.innerHTML='<div class="felder"></div><div class="marken"></div><div class="fig"></div><svg class="pfeile" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="umw" hidden></div>';
-    [this.fe,this.ma,this.fi,this.sv,this.um]=el.children;
+    el.className='brett';el.innerHTML='<div class="felder"></div><div class="marken"></div><div class="fig"></div><svg class="pfeile" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="note" aria-hidden="true"></div><div class="umw" hidden></div>';
+    [this.fe,this.ma,this.fi,this.sv,this.no,this.um]=el.children;
     el.addEventListener('pointerdown',e=>this.down(e));
     el.addEventListener('pointermove',e=>this.drag(e));
     el.addEventListener('pointerup',e=>this.up(e));
@@ -15,12 +15,14 @@ export class Board{
   }
   grid(){let h='';for(let y=0;y<8;y++)for(let x=0;x<8;x++){const f=this.flip?7-x:x,r=this.flip?y+1:8-y;
     h+=`<i class="${(x+y)%2?'d':'h'}">${x==0?`<b>${r}</b>`:''}${y==7?`<u>${'abcdefgh'[f]}</u>`:''}</i>`}this.fe.innerHTML=h}
-  setFlip(f){if(f==this.flip)return;this.flip=f;this.grid();for(const[s,e]of this.els)this.put(e,s);this.marks();this.draw()}
+  setFlip(f){if(f==this.flip)return;this.flip=f;this.grid();for(const[s,e]of this.els)this.put(e,s);this.marks();this.draw();this.zeigNote()}
+  // Abzeichen oben rechts auf der gezogenen Figur, z.B. "!!" für brillant. note: [Feld, Klasse, Zeichen]
+  zeigNote(){const n=this.note;if(!n){this.no.innerHTML='';this.noAlt='';return}const k=n.join()+this.flip;if(k==this.noAlt)return;this.noAlt=k;const[x,y]=this.p(n[0]);this.no.innerHTML=`<i class="z-${n[1]}" style="left:${Math.min(93.6,x*12.5+8.7)}%;top:${Math.max(.4,y*12.5-2.2)}%">${n[2]}</i>`}
   p(s){const[x,y]=xy(s);return this.flip?[7-x,7-y]:[x,y]}
   put(e,s){const[x,y]=this.p(s);e.style.transform=`translate(${x*100}%,${y*100}%)`}
   // chess: aktuelle Stellung, can: Farbe, die ziehen darf (oder null)
-  show(chess,{last=null,can=null,arrows=[],mark=null}={}){
-    this.chess=chess;this.last=last;this.can=can;this.arrows=arrows;this.mark=mark;this.sel=null;this.um.hidden=true;
+  show(chess,{last=null,can=null,arrows=[],mark=null,note=null}={}){
+    this.chess=chess;this.last=last;this.can=can;this.arrows=arrows;this.mark=mark;this.note=note;this.sel=null;this.um.hidden=true;
     const want=new Map();for(const r of chess.board())for(const p of r)if(p)want.set(p.square,p.color+p.type);
     const free=[];for(const[s,e]of this.els)if(want.get(s)!=e.k){free.push([s,e]);this.els.delete(s)}
     for(const[s,k]of want){if(this.els.has(s))continue;
@@ -28,7 +30,7 @@ export class Board{
       let e;if(i>=0)e=free.splice(i,1)[0][1];else{e=document.createElement('div');e.k=k;e.className=`pc ${NAMES[k[1]]} ${k[0]=='w'?'white':'black'}`;this.fi.append(e)}
       this.put(e,s);this.els.set(s,e)}
     for(const[,e]of free)e.remove();
-    this.marks();this.draw();
+    this.marks();this.draw();this.zeigNote();
   }
   marks(){if(!this.chess)return;const m=[];const add=(s,c)=>{const[x,y]=this.p(s);m.push(`<i class="${c}" style="left:${x*12.5}%;top:${y*12.5}%"></i>`)};
     if(this.last){add(this.last.from,'last');add(this.last.to,'last')}

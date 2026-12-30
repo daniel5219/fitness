@@ -95,7 +95,9 @@ export function sanfolge(fen,pv,n=6){const c=new Chess(fen);const r=[];for(const
 export function ertrag(fen,pv,ich,n=8){const c=new Chess(fen);const m0=material(c,ich);let r=0,i=0;for(const u of pv.slice(0,n)){let m;try{m=c.move(uz(u))}catch{break}i++;const d=material(c,ich)-m0;if(!m.captured||i==pv.length||i==n){const nx=c.isGameOver()?0:see(c,m.to);r=d+(c.turn()==ich?1:-1)*0-(m.color==ich?nx:-nx)*(m.captured?1:0)}}return r}
 const bauern=n=>({1:'einen Bauern',2:'Material im Wert von zwei Bauern',3:'eine Figur',4:'eine Figur und einen Bauern',5:'einen Turm',9:'die Dame'})[n]||`Material im Wert von ${n} Punkten`;
 
-export const ARTEN={buch:'Buchzug',best:'Bester Zug',stark:'Sehr gut',gut:'Guter Zug',ungenau:'Ungenau',fehler:'Fehler',patzer:'Patzer'};
+export const ARTEN={brillant:'Brillant',grossartig:'Großartig',buch:'Buchzug',best:'Bester Zug',stark:'Sehr gut',gut:'Gut',ungenau:'Ungenau',verpasst:'Chance verpasst',fehler:'Fehler',patzer:'Grober Fehler'};
+export const ZEI={brillant:'!!',grossartig:'!',buch:'B',best:'★',stark:'✓✓',gut:'✓',ungenau:'?!',verpasst:'✕',fehler:'?',patzer:'??'};
+export const GUTE=['brillant','grossartig','best','stark','gut','buch'],SCHLIMM=['ungenau','verpasst','fehler','patzer'];
 export const artVon=(dw,best)=>best?'best':dw<1.5?'stark':dw<5?'gut':dw<10?'ungenau':dw<19?'fehler':'patzer';
 // Allgemeine Eröffnungsfehler eines Zuges
 function schwaechen(fen,m,ich,verl){const c0=new Chess(fen),c1=new Chess(m.after);const r=[];if(phase(c0)=='eroeff'){
@@ -117,10 +119,17 @@ export function urteil({fen,uci,ich,vorher,nachher,verl=[],buch=false}){
   vorher=vorher.filter((l,i)=>vorher.findIndex(k=>k.pv[0]==l.pv[0])==i);
   const c0=new Chess(fen);const m=new Chess(fen).move(uz(uci));const c1=new Chess(m.after);const B=vorher[0];const best=B.pv[0]==uci;
   const cpN=c1.isCheckmate()?10000:c1.isGameOver()?0:nachher.cp;const dw=best?0:Math.max(0,gew(B.cp)-gew(cpN));let art=artVon(dw,best||c1.isCheckmate());if(buch&&dw<6&&!best)art='buch';if(nachher.matt<0&&!(B.matt<0)&&nachher.matt>-8)art='patzer';
-  const vz=verl.at(-1);const U={art,titel:ARTEN[art],san:de(m.san),dw,cp:cpN,matt:c1.isCheckmate()?0:nachher.matt,gut:[],schlecht:[],besser:null,best:B.pv[0]};
-  const F=merkmale(fen,uci,ich,vz);const schlimm=['fehler','patzer'].includes(art);
-  U.gut=F.filter(x=>!['haengt','still','rand'].includes(x.k)&&(!['ungenau','fehler','patzer'].includes(art)||x.p>=40)&&!(schlimm&&['opfer','greift','gabel'].includes(x.k))).slice(0,schlimm?1:3).map(x=>x.t);
-  if(art!='best'&&!c1.isGameOver()&&dw>=1.5){
+  const vz=verl.at(-1),F=merkmale(fen,uci,ich,vz);let grund=null;
+  const zwei=vorher.find(l=>l.pv[0]!=uci),san2=zwei&&de(new Chess(fen).move(uz(zwei.pv[0])).san);
+  if(!c1.isGameOver()&&(best||dw<1.5)&&gew(cpN)>=42){
+    if(F.some(x=>x.k=='opfer')&&m.piece!='p'&&(!zwei||gew(zwei.cp)<92)){art='brillant';grund=`Du gibst Material her, und trotzdem ist es ${best?'der beste Zug':'einer der besten Züge'}. So etwas zu sehen ist schwer.`}
+    else if(best&&zwei&&gew(B.cp)-gew(zwei.cp)>=10&&!(m.captured&&vz?.to==m.to&&vz?.captured)&&c0.moves().length>3){art='grossartig';grund=`Nur dieser Zug ist hier richtig stark. Schon der zweitbeste, ${san2}, ist deutlich schlechter.`}
+    else if(best&&zwei&&gew(B.cp)-gew(zwei.cp)>=3)grund=`Der zweitbeste Zug, ${san2}, ist etwas schwächer.`}
+  if(['fehler','patzer'].includes(art)&&gew(cpN)>=45&&(B.matt>0||gew(B.cp)>=70))art='verpasst';
+  const U={art,grund,titel:c1.isCheckmate()?'Schachmatt':ARTEN[art],san:de(m.san),dw,cp:cpN,matt:c1.isCheckmate()?0:nachher.matt,gut:[],schlecht:[],besser:null,best:B.pv[0]};
+  const schlimm=['fehler','patzer','verpasst'].includes(art);
+  U.gut=F.filter(x=>!['haengt','still','rand'].includes(x.k)&&(!SCHLIMM.includes(art)||x.p>=40)&&!(schlimm&&['opfer','greift','gabel'].includes(x.k))).slice(0,schlimm?1:3).map(x=>x.t);if(!U.gut.length&&GUTE.includes(art))U.gut=[saetze(fen,uci,ich,1,vz)];
+  if(!best&&!c1.isGameOver()&&dw>=1.5){
     const r1=nachher.pv?.[0];const e=nachher.pv?ertrag(m.after,nachher.pv,ich):0,eb=ertrag(fen,B.pv,ich);const g0=m.captured?V[m.captured]:0;const netto=e+g0;
     if(nachher.matt<0&&!(B.matt<0))U.schlecht.push(`Damit läufst du in ein Matt in ${-nachher.matt} ${nachher.matt==-1?'Zug':'Zügen'}: ${sanfolge(m.after,nachher.pv,7)}.`);
     if(r1&&dw>=5){const rm=new Chess(m.after).move(uz(r1));const rf=merkmale(m.after,r1,ich,m).filter(x=>!['still','zurueck'].includes(x.k)).slice(0,2).map(x=>x.t).join(' ');
@@ -133,7 +142,7 @@ export function urteil({fen,uci,ich,vorher,nachher,verl=[],buch=false}){
     if(dw>=1.5){const sw=schwaechen(fen,m,ich,verl).slice(0,2);if(netto<=-1||nachher.matt<0)U.schlecht.push(...sw.slice(0,1));else U.schlecht.unshift(...sw)}
     if(!U.schlecht.length)U.schlecht.push(dw<5?'Der Unterschied ist klein. Es gab nur eine noch etwas genauere Fortsetzung.':'Der Zug verschenkt etwas, weil er weniger bewirkt als der beste Zug.');
     U.besser={uci:B.pv[0],san:de(new Chess(fen).move(uz(B.pv[0])).san),t:saetze(fen,B.pv[0],ich,3,vz),pv:B.pv}}
-  U.gleich=art!='best'&&dw<1.5&&!c1.isGameOver()?{uci:B.pv[0],san:de(new Chess(fen).move(uz(B.pv[0])).san)}:null;
+  U.gleich=!best&&dw<1.5&&!c1.isGameOver()?{uci:B.pv[0],san:de(new Chess(fen).move(uz(B.pv[0])).san)}:null;
   U.optionen=vorher.filter(l=>l.pv[0]!=uci&&!(U.besser&&l.pv[0]==U.besser.uci)&&gew(B.cp)-gew(l.cp)<10).slice(0,3).map(l=>({uci:l.pv[0],san:de(new Chess(fen).move(uz(l.pv[0])).san),t:saetze(fen,l.pv[0],ich,2,vz),cp:l.cp,matt:l.matt,pv:l.pv}));
   U.wort=c1.isCheckmate()?'Schachmatt. Du hast gewonnen':c1.isGameOver()?'Remis':worte(cpN,U.matt);return U}
 // Was will der Gegner und worauf muss man achten? fen: Lernender am Zug. null: Stockfish-Linie, wenn der Gegner noch einmal ziehen dürfte (cp aus seiner Sicht)

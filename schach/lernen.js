@@ -1,7 +1,7 @@
 // Die zwei Hauptmodi: Eröffnung verstehen und Partie mit Trainer.
 import {Chess} from './chess.js';
 import WISSEN from './wissen.js';
-import {de,uz,uciVon,gew,merkmale,saetze,urteil,achtung,worte,zahl,sanfolge,dreh,hinweis as tippText,absurd,leer} from './erklaer.js';
+import {de,uz,uciVon,gew,merkmale,saetze,urteil,achtung,worte,zahl,sanfolge,dreh,hinweis as tippText,absurd,leer,ARTEN,ZEI,GUTE,SCHLIMM} from './erklaer.js';
 let X;export const init=x=>{X=x};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const $=(s,r=document)=>r.querySelector(s);
@@ -50,12 +50,15 @@ export function vende(){if(!vsAlt)return;vorschauLauf++;const a=vsAlt;vsAlt=null
 const neuTafel=()=>{VS=[];vsAlt=null;vorschauLauf++;const s=X.sitzung();if(s)s.vor=false};
 
 // ---------- Urteil als Text ----------
-const ZEI={buch:'B',best:'★',stark:'!',gut:'✓',ungenau:'?!',fehler:'?',patzer:'??'};
-const SATZ={buch:'ist ein bekannter guter Zug',best:'ist der beste Zug',stark:'ist sehr gut',gut:'ist ein guter Zug',ungenau:'ist ungenau',fehler:'ist ein Fehler',patzer:'ist ein grober Fehler'};
+const kopfHtml=u=>`<div class="ur z-${u.art}"><i>${ZEI[u.art]}</i><div><h2>${u.titel}${['brillant','grossartig'].includes(u.art)||u.titel=='Schachmatt'?'!':''}</h2><small>Dein Zug ${u.san}. ${u.wort}.</small></div></div>`;
+// Abzeichen für den letzten eigenen Zug. U: {Halbzug: Art}, k: angesehener Halbzug oder null
+export function notiz(c,U,f,k=null){const h=c.history({verbose:true}),n=k??h.length;for(let i=n;i>0&&i>n-2;i--){const v=h[i-1];if(v.color!=f)continue;return U?.[i]&&(i==n||h[n-1].to!=v.to)?[v.to,U[i],ZEI[U[i]]]:null}return null}
+// Kurzes Urteil für die Partie ohne Tipps
+export function kurzUrteil(u){const s=SCHLIMM.includes(u.art),satz=t=>t.split(/(?<=[a-zäöüß0-9]\.) (?=[A-ZÄÖÜ])/)[0];return `<strong>${ZEI[u.art]} ${u.titel}: ${u.san}.</strong> ${esc((s?u.schlecht.slice(0,2):[...u.gut.slice(0,u.besser||u.grund?1:2),...(u.grund?[u.grund]:[])]).join(' '))}${u.besser?` <strong>${s?'Besser war':'Noch etwas besser war'} ${u.besser.san}.</strong> ${esc(satz(u.besser.t))}`:''}`}
 const absatz=a=>a.map(x=>`<p>${esc(x)}</p>`).join('');
-function urteilHtml(u,fen,{kopf=true,opt=true}={}){const nach=new Chess(fen).move(uz(u.uci)).after;let h=kopf?`<div class="ur z-${u.art}"><i>${ZEI[u.art]}</i><div><h2>${u.san} ${SATZ[u.art]}</h2><small>${u.wort}.</small></div></div>`:'';
-  const schlimm=['ungenau','fehler','patzer'].includes(u.art);const gut=block(schlimm?'Was daran gut war':'Warum der Zug gut ist',absatz(u.gut));
-  const schl=block(schlimm?(u.art=='ungenau'?'Was daran nicht passt':'Was du übersehen hast'):'Was noch besser ging',absatz(schlimm?u.schlecht:u.schlecht.slice(-1)));
+function urteilHtml(u,fen,{kopf=true,opt=true}={}){const nach=new Chess(fen).move(uz(u.uci)).after;let h=kopf?kopfHtml(u):'';
+  const schlimm=SCHLIMM.includes(u.art);const gut=block(schlimm?'Was daran gut war':u.art=='gut'?'Warum der Zug gut ist':`Warum der Zug ${({brillant:'brillant',grossartig:'großartig',best:'der beste',stark:'sehr gut',buch:'gut'})[u.art]} ist`,absatz([...u.gut,...(!schlimm&&u.grund?[u.grund]:[])]));
+  const schl=block(schlimm?(u.art=='ungenau'?'Was daran nicht passt':u.art=='verpasst'?'Welche Chance du verpasst hast':'Was du übersehen hast'):'Was noch besser ging',absatz(schlimm?u.schlecht:u.schlecht.slice(-1)));
   h+=schlimm?schl:gut;
   if(schlimm&&u.widerlegung?.length)h+=zeile({fen:nach,pv:u.widerlegung,san:sanVon(nach,u.widerlegung[0]),t:'So nutzt der Gegner das aus. Tippe hier und sieh es dir auf dem Brett an.',vt:'So nutzt der Gegner deinen Zug aus.',titel:`Was nach ${u.san} passiert`,art:'rot'});
   if(!schlimm&&!u.besser&&u.gleich)h+=`<p class="leise">Der Computer hat noch ${u.gleich.san} im Blick. Beide Züge sind praktisch gleich gut.</p>`;
@@ -64,7 +67,7 @@ function urteilHtml(u,fen,{kopf=true,opt=true}={}){const nach=new Chess(fen).mov
   if(opt)h+=optHtml(u,fen);
   return h}
 function optHtml(u,fen){return !u.optionen.length?'':block('Diese Züge gingen auch',u.optionen.map(o=>zeile({fen,pv:o.pv,san:o.san,t:o.t,titel:`Die Idee von ${o.san}`})).join(''))}
-async function beurteile(fen,uci,ich,vorher,verl,buch){const n=new Chess(fen);n.move(uz(uci));let nach={cp:0,matt:0,pv:[]};
+export async function beurteile(fen,uci,ich,vorher,verl,buch){const n=new Chess(fen);n.move(uz(uci));let nach={cp:0,matt:0,pv:[]};
   if(!vorher?.length)vorher=(await X.denk(fen,{nodes:220000,multi:4})).linien;
   if(!n.isGameOver()){const l=(await X.denk(n.fen(),{nodes:220000})).linien[0];nach={cp:-l.cp,matt:-l.matt,pv:l.pv}}
   const u=urteil({fen,uci,ich,vorher,nachher:nach,verl,buch});u.uci=uci;u.widerlegung=nach.pv;return u}
@@ -96,7 +99,7 @@ export async function lektion(id,ab=0){const{o,l}=X.LIN.get(id);const my=X.neuLa
     let u;try{const f=[...d.f,...d.o].find(x=>x.pv[0]==u0);u=f&&d.o.length?Object.assign(urteil({fen,uci:u0,ich:o.s,vorher:d.o.some(x=>x.pv[0]==u0)?d.o:d.o,nachher:{cp:f.cp,matt:f.matt,pv:f.pv.slice(1)},verl:c.history({verbose:true})}),{uci:u0,widerlegung:f.pv.slice(1)}):await beurteile(fen,u0,o.s,d.o,c.history({verbose:true}))}catch{u=null}
     if(X.lauf()!=j)return;const wt=wissen().z.get(o.s+epd(fen)+new Chess(fen).move(l.z[i].s).san)?.alt.find(a=>a.pv[0]==u0)?.t;
     if(!u){tafel(`<h2>${de(v.san)} gehört nicht zu dieser Variante</h2><p>${esc(wt||'')}</p><p>Hier geht es mit ${de(l.z[i].s)} weiter.</p>`)}
-    else{const ok=['best','stark','gut','buch'].includes(u.art);fal.art=u.art;if(!ok&&u.widerlegung?.[0])fal.ar=[pfl(u.widerlegung[0],'rot')];st.male();tafel(urteilHtml(u,fen).replace('</h2>','</h2>')+(wt?block('Merke dir',`<p>${esc(wt)}</p>`):'')+(ok?`<p class="leise">Du kannst so spielen. In dieser Lektion geht es aber mit ${de(l.z[i].s)} weiter.</p>`:''))}
+    else{const ok=GUTE.includes(u.art);fal.art=u.art;if(!ok&&u.widerlegung?.[0])fal.ar=[pfl(u.widerlegung[0],'rot')];st.male();tafel(urteilHtml(u,fen).replace('</h2>','</h2>')+(wt?block('Merke dir',`<p>${esc(wt)}</p>`):'')+(ok?`<p class="leise">Du kannst so spielen. In dieser Lektion geht es aber mit ${de(l.z[i].s)} weiter.</p>`:''))}
     kn((X.frage()?kb('frag','sprech','Fragen'):'')+kb('lweiter','','Noch einmal',1))}
   function gegner(){phase='gegner';fal=null;neuTafel();const fen=c.fen(),z=l.z[i];const vz=c.history({verbose:true}).at(-1);last=c.move(z.s);i++;X.zugTon(last);liste();const d=D(fen),u=uciVon(last),wi=wissen().z.get(o.s+epd(fen)+last.san);
     const G=(wi?.alt||[]).map(a=>{const e=[...d.o,...d.f].find(x=>x.pv[0]==a.pv[0]);return{pv:e&&e.pv[1]==a.pv[1]?e.pv:a.pv,t:a.t}});const best=Math.max(...d.o.map(x=>x.cp),-9e3);
@@ -121,7 +124,7 @@ export async function ueben(id,rest=null){const{o,l}=X.LIN.get(id);const my=X.ne
     async zug(m){if(wart||aus||st.vor||fal)return;const fen=c.fen(),v=new Chess(fen).move(m),z=l.z[i];if(v.san==z.s){const w=warum(o,z,fen,v,last);last=c.move(m);X.zugTon(last);i++;ar=[];st.t1=false;liste();wart=true;brett.show(c,{last});return zugGegner(`<div class="ur z-best"><i>★</i><div><h2>${de(v.san)} ist richtig</h2></div></div>${absatz(w.slice(0,1))}`)}
       X.ton('falsch');neuTafel();const j=X.neuLauf();X.setSitzung(st);const e=L[epd(fen)+'|'+o.s],d=e?{o:e[0].map(roh),f:e[1].map(roh)}:{o:[],f:[]};const u0=uciVon(v);fal={fen:v.after,m:v,art:'gut',ar:[]};st.male();tafel(`<h2>${de(v.san)} ist hier nicht gesucht</h2><p>Ich schaue mir den Zug an …</p>`);kn('');
       let u=null;try{const f=[...d.f,...d.o].find(x=>x.pv[0]==u0);u=f?Object.assign(urteil({fen,uci:u0,ich:o.s,vorher:d.o,nachher:{cp:f.cp,matt:f.matt,pv:f.pv.slice(1)},verl:c.history({verbose:true})}),{uci:u0,widerlegung:f.pv.slice(1)}):await beurteile(fen,u0,o.s,d.o,c.history({verbose:true}))}catch{}
-      if(X.lauf()!=j)return;const wt=wissen().z.get(o.s+epd(fen)+z.s)?.alt.find(a=>a.pv[0]==u0)?.t;const ok=u&&['best','stark','gut','buch'].includes(u.art);if(!ok)fehler++;
+      if(X.lauf()!=j)return;const wt=wissen().z.get(o.s+epd(fen)+z.s)?.alt.find(a=>a.pv[0]==u0)?.t;const ok=u&&GUTE.includes(u.art);if(!ok)fehler++;
       if(u){fal.art=u.art;if(!ok&&u.widerlegung?.[0])fal.ar=[pfl(u.widerlegung[0],'rot')];st.male();tafel(urteilHtml(u,fen)+(wt?block('Merke dir',`<p>${esc(wt)}</p>`):'')+(ok?`<p class="leise">Kein Fehler. Diese Variante geht aber mit ${de(z.s)} weiter.</p>`:''))}else tafel(`<h2>Gesucht war ${de(z.s)}</h2><p>${esc(wt||'')}</p>`);
       kn((X.frage()?kb('frag','sprech','Fragen'):'')+kb('lweiter','','Weiter',1))}};X.setSitzung(st);
   const frage=h=>{neuTafel();wart=false;st.male();tafel(h);kn(kb(`lern|${id}`,'buch','Erklärung')+(X.frage()?kb('frag','sprech','Fragen'):'')+kb('ltipp','tipp','Tipp'))};
@@ -140,19 +143,19 @@ export function trainer(p){const my=X.neuLauf(),B=X.STUFEN[p.st],S=X.S();lehrSei
   const speich=()=>{p.m=c.history();S.lauf=p;X.sichern()};
   const liste=()=>{const h=c.history();$('#zl').innerHTML=h.map((s,k)=>`${k%2?'':`<b>${k/2+1}.</b>`}<button data-a="blick|${k+1}" class="${U[k+1]?'z-'+U[k+1]:''} ${(blick??h.length)==k+1?'an':''}">${de(s)}</button>`).join('')||'<span class="leise">Noch kein Zug</span>';X.ende();$('#ts').textContent=`${B.name}, ${B.txt2||'etwa '+B.elo}. ${X.eroeffName(h).name||''}`};
   const st={art:'trainer',p,farbe:p.f,fen:()=>c.fen(),verl:()=>c.history(),vor:false,wissen:()=>letzt?.text||'',
-    male(){if(blick!=null){const x=new Chess();let v=null;c.history().slice(0,blick).forEach(m=>v=x.move(m));brett.show(x,{last:v,mark:U[blick]?[v.to,'z-'+U[blick]]:null})}else brett.show(c,{last,can:modus=='ich'?p.f:null,arrows:ar,mark})},
+    male(){if(blick!=null){const x=new Chess();let v=null;c.history().slice(0,blick).forEach(m=>v=x.move(m));brett.show(x,{last:v,mark:U[blick]&&v.color==p.f?[v.to,'z-'+U[blick]]:null,note:notiz(c,U,p.f,blick)})}else brett.show(c,{last,can:modus=='ich'?p.f:null,arrows:ar,mark,note:modus=='denkt'&&!mark?null:notiz(c,U,p.f)})},
     async zug(m){if(modus!='ich'||st.vor||blick!=null)return;modus='denkt';ar=[];mark=null;neuTafel();const fen=c.fen();const verl=c.history({verbose:true});last=c.move(m);X.zugTon(last);speich();liste();st.male();tafel(`<div class="ur"><i>…</i><div><h2>${de(last.san)}</h2><small>Ich schaue mir deinen Zug an</small></div></div>`);kn('');
       let u;try{const vor=await analyse(fen);u=await beurteile(fen,uciVon(last),p.f,vor.linien,verl,X.imBuch(c.fen()))}catch{return stoerung()}if(!da())return;
-      const ply=c.history().length;U[ply]=u.art;letzt={u,fen,ply,h:urteilHtml(u,fen),text:`${u.san}: ${u.titel}. ${[...u.gut,...u.schlecht].join(' ')}`};alt[ply]=letzt;(p.mom=(p.mom||[]).filter(x=>x.p<ply)).push(...(['fehler','patzer','ungenau'].includes(u.art)?[{p:ply,f:fen,u:uciVon(last),b:u.best,d:Math.round(u.dw),a:u.art}]:[]));
+      const ply=c.history().length;U[ply]=u.art;letzt={u,fen,ply,h:urteilHtml(u,fen),text:`${u.san}: ${u.titel}. ${[...u.gut,...(u.grund?[u.grund]:[]),...u.schlecht].join(' ')}`};alt[ply]=letzt;p.lu={u,fen,ply};(p.mom=(p.mom||[]).filter(x=>x.p<ply)).push(...(SCHLIMM.includes(u.art)?[{p:ply,f:fen,u:uciVon(last),b:u.best,d:Math.round(u.dw),a:u.art}]:[]));
       speich();liste();wertung(u.cp,u.matt);mark=[last.to,'z-'+u.art];
       if(c.isGameOver())return schluss();
-      const halt=['fehler','patzer'].includes(u.art)||u.art=='ungenau'&&u.dw>=7||S.warten;
-      if(halt){modus='halt';letzt.gelesen=true;const schl=['ungenau','fehler','patzer'].includes(u.art);ar=schl?[pfl(u.best),...(u.widerlegung?.[0]?[pfl(u.widerlegung[0],'rot')]:[])]:[];
-        X.ton(schl?'falsch':'gut');st.male();if(schl){const x=new Chess(c.fen());brett.show(x,{last,arrows:u.widerlegung?.[0]?[pfl(u.widerlegung[0],'rot')]:[],mark})}tafel(letzt.h);kn(kb('prueck','undo',schl?'Neu versuchen':'Zurück')+(X.frage()?kb('frag','sprech','Fragen'):'')+kb('lweiter','','Weiterspielen',1));wartet=bot;return}
-      st.male();tafel(letzt.h);await wait(500);if(da())bot()},
+      const halt=['fehler','patzer','verpasst'].includes(u.art)||u.art=='ungenau'&&u.dw>=7||S.warten;
+      if(halt){modus='halt';letzt.gelesen=true;const schl=SCHLIMM.includes(u.art);ar=schl?[pfl(u.best),...(u.widerlegung?.[0]?[pfl(u.widerlegung[0],'rot')]:[])]:[];
+        X.ton(schl?'falsch':'gut');st.male();if(schl){const x=new Chess(c.fen());brett.show(x,{last,arrows:u.widerlegung?.[0]?[pfl(u.widerlegung[0],'rot')]:[],mark,note:notiz(c,U,p.f)})}tafel(letzt.h);kn(kb('prueck','undo',schl?'Neu versuchen':'Zurück')+(X.frage()?kb('frag','sprech','Fragen'):'')+kb('lweiter','','Weiterspielen',1));wartet=bot;return}
+      st.male();X.ton(['brillant','grossartig'].includes(u.art)?'gut':'');tafel(letzt.h);await wait(1100);if(da())bot()},
     weiter(){if(blick!=null){st.blick(c.history().length);return}if(wartet){const w=wartet;wartet=null;w()}},
     zurueck(){if(modus=='denkt'||modus=='ende'&&!c.history().length)return;const basis=p.basis||0,erst=basis+((basis%2?'b':'w')==p.f?0:1);if(c.history().length<=erst)return;wartet=null;blick=null;
-      if(c.turn()==p.f)c.undo();if(c.history().length>basis||c.turn()!=p.f)c.undo();while(c.turn()!=p.f&&c.history().length>basis)c.undo();const n=c.history().length;for(const k of Object.keys(U))if(+k>n)delete U[k];p.mom=(p.mom||[]).filter(x=>x.p<=n);last=c.history({verbose:true}).at(-1)||null;letzt=null;p.fertig=false;speich();dran('<h2>Zug zurückgenommen</h2><p>Schau dir die Stellung in Ruhe an. Was droht der Gegner? Was kannst du schlagen oder verbessern?</p>')},
+      if(c.turn()==p.f)c.undo();if(c.history().length>basis||c.turn()!=p.f)c.undo();while(c.turn()!=p.f&&c.history().length>basis)c.undo();const n=c.history().length;for(const k of Object.keys(U))if(+k>n)delete U[k];p.mom=(p.mom||[]).filter(x=>x.p<=n);last=c.history({verbose:true}).at(-1)||null;letzt=null;p.lu=null;p.fertig=false;speich();dran('<h2>Zug zurückgenommen</h2><p>Schau dir die Stellung in Ruhe an. Was droht der Gegner? Was kannst du schlagen oder verbessern?</p>')},
     async tipp(){if(modus!='ich'||st.vor)return;hinweis++;const f=c.fen();if(!A||Afen!=f)tafel('<h2>Einen Moment</h2><p>Ich suche den besten Zug …</p>');let a;try{a=await analyse(f)}catch{return stoerung()}if(!da()||c.fen()!=f)return;const u=a.linien[0].pv[0];neuTafel();
       if(hinweis==1){brett.show(c,{last,can:p.f,mark:[u.slice(0,2),'tippf']});tafel(`<h2>Tipp</h2><p>${tippText(f,u,p.f,last)} Die markierte Figur zieht. Findest du das Feld?</p>${acht(f)}`);knIch()}
       else{ar=[pfl(u)];st.male();tafel(`<h2>Am besten ist ${sanVon(f,u)}</h2><p>${esc(saetze(f,u,p.f,3,last))}</p>${zeile({fen:f,pv:a.linien[0].pv,san:sanVon(f,u),t:'Tippe hier und sieh dir auf dem Brett an, wie es weitergehen könnte.',vt:'So könnte es weitergehen.',titel:`Die Idee von ${sanVon(f,u)}`,art:'gruen'})}${a.linien.length>1?block('Auch gut',a.linien.slice(1).filter(x=>gew(a.linien[0].cp)-gew(x.cp)<6).map(x=>zeile({fen:f,pv:x.pv,san:sanVon(f,x.pv[0]),t:saetze(f,x.pv[0],p.f,2,last)})).join('')):''}`)}},
@@ -168,18 +171,19 @@ export function trainer(p){const my=X.neuLauf(),B=X.STUFEN[p.st],S=X.S();lehrSei
     (async()=>{try{const a=await analyse(f);if(!da()||c.fen()!=f)return;wertung(a.linien[0].cp,a.linien[0].matt);male(false);const n=dreh(f);if(n&&modus=='ich'){const r=await X.denk(n.fen(),{nodes:60000});if(r.linien[0]){nul={f,l:r.linien[0]};male(false)}}}catch{}})()}
   async function bot(){modus='bot';wartet=null;ar=[];st.male();kn('');const t0=Date.now(),f=c.fen();let u;try{u=await X.botZug(c,B)}catch{return stoerung()}await wait(Math.max(0,500-(Date.now()-t0)));if(!da())return;const vz=last;last=c.move(uz(u));mark=null;X.zugTon(last);speich();if(c.isGameOver())return schluss();
     neuTafel();const h=letzt?urteilHtml(letzt.u,letzt.fen,{opt:false}):'';const op=letzt?optHtml(letzt.u,letzt.fen).replace('Diese Züge gingen auch',`Statt ${letzt.u.san} gingen auch`):'';const dvs=VS;st.dvs=dvs;
-    const kurz=letzt?`<div class="ur z-${letzt.u.art}"><i>${ZEI[letzt.u.art]}</i><div><h2>${letzt.u.san} ${SATZ[letzt.u.art]}</h2><small>${letzt.u.wort}.</small></div></div>`:'';
-    const rest=letzt?h.slice(kurz.length):'';
-    const sein=`<h3>${B.name} spielt ${de(last.san)}</h3><p>${esc(saetze(f,u,p.f,2,vz))}</p>`,mein=`${kurz}${rest?`<div class="mein">${rest}</div>`:''}`;
-    dran(letzt?.gelesen?`${sein.replace(/h3>/g,'h2>')}%ACHT%<section class="sein davor">${mein}</section>${op}`:`${mein}<section class="sein">${sein}</section>%ACHT%${op}`)}
+    const kurz=letzt?kopfHtml(letzt.u):'',rest=letzt?h.slice(kurz.length):'',mein=rest?`<div class="mein">${rest}</div>`:'';
+    const sein=`<section class="sein"><h3>${B.name} spielt ${de(last.san)}</h3><p>${esc(saetze(f,u,p.f,2,vz))}</p></section>`;
+    // Das Urteil steht immer oben. Nach einem Fehler ist die lange Erklärung schon gelesen, dann kommt zuerst der Zug vom Gegner.
+    dran(letzt?.gelesen?`${kurz}${sein}%ACHT%<section class="sein davor">${mein}</section>${op}`:`${kurz}${mein}${sein}%ACHT%${op}`)}
   function stoerung(){if(!da())return;modus='halt';tafel('<h2>Der Schachcomputer antwortet nicht</h2><p>Prüfe deine Verbindung und versuch es noch einmal.</p>');kn(kb('pweiter','','Noch einmal versuchen',1))}
   function schluss(grund){modus='ende';neuTafel();liste();ar=[];st.male();X.ton('ende');const e=grund?0:c.isCheckmate()?(c.turn()==p.f?0:1):.5;const erst=!p.fertig;p.fertig=true;const M=(p.mom||[]);
     if(erst){X.plus('p');if(c.history().length>3){S.partien.unshift({d:X.tag(),g:`Mit Trainer gegen ${B.name}`,e,f:p.f,m:c.history(),o:X.eroeffName(c.history()).name});S.partien.length=Math.min(S.partien.length,25)}for(const x of M)if(x.a!='ungenau'&&x.b&&!S.eigen.some(q=>q.f==x.f)){const v=new Chess(x.f).move(uz(x.u));S.eigen.push({f:x.f,s:v.san,b:x.b,w:50})}S.eigen=S.eigen.slice(-40)}S.lauf=null;X.sichern();
     const n=Object.values(U),z=k=>n.filter(a=>k.includes(a)).length;const top=[...M].sort((a,b)=>b.d-a.d).slice(0,3);
-    tafel(`<h2>${e==1?'Du hast gewonnen':e==0?'Du hast verloren':'Remis'}</h2><p>${grund?'Du hast aufgegeben.':X.ENDE(c)+'.'} ${n.length?`${n.length==1?'Von deinem einen Zug war':`Von deinen ${n.length} Zügen waren`} ${z(['best','stark','gut','buch'])} gut, ${z(['ungenau'])} ungenau und ${z(['fehler','patzer'])} Fehler.`:''}</p>${letzt&&!grund?urteilHtml(letzt.u,letzt.fen):''}${block('Daraus lernst du am meisten',top.map(x=>{const v=new Chess(x.f).move(uz(x.u));return x.b?zeile({fen:x.f,pv:[x.b],san:sanVon(x.f,x.b),t:`Statt ${de(v.san)} in Zug ${Math.ceil(x.p/2)}. ${saetze(x.f,x.b,p.f,2)}`,titel:`Zug ${Math.ceil(x.p/2)}: besser ${sanVon(x.f,x.b)}`,art:'gruen'}):''}).join(''))}`);
+    tafel(`<h2>${e==1?'Du hast gewonnen':e==0?'Du hast verloren':'Remis'}</h2><p>${grund?'Du hast aufgegeben.':X.ENDE(c)+'.'} ${n.length?`${n.length==1?'Von deinem einen Zug war':`Von deinen ${n.length} Zügen waren`} ${z(GUTE)} gut, ${z(['ungenau'])} ungenau und ${z(['fehler','patzer','verpasst'])} Fehler.`:''}</p>${n.length?`<div class="zahl">${Object.keys(ARTEN).filter(a=>z([a])).map(a=>`<span class="ur z-${a}"><i>${ZEI[a]}</i>${z([a])}× ${ARTEN[a]}</span>`).join('')}</div>`:''}${letzt&&!grund?urteilHtml(letzt.u,letzt.fen):''}${block('Daraus lernst du am meisten',top.map(x=>{const v=new Chess(x.f).move(uz(x.u));return x.b?zeile({fen:x.f,pv:[x.b],san:sanVon(x.f,x.b),t:`Statt ${de(v.san)} in Zug ${Math.ceil(x.p/2)}. ${saetze(x.f,x.b,p.f,2)}`,titel:`Zug ${Math.ceil(x.p/2)}: besser ${sanVon(x.f,x.b)}`,art:'gruen'}):''}).join(''))}`);
     kn(kb('geh|spielen','liste','Übersicht')+(c.history().length>3?kb('ana|0','lupe','Analyse'):'')+kb('trneu','','Neue Partie',1))}
   if(c.isGameOver())return schluss();
-  if(c.turn()==p.f)dran(p.m.length?`<h2>Du bist am Zug</h2><p>${last?`${B.name} hat zuletzt ${de(last.san)} gespielt.`:''}</p>`:`<h2>Du beginnst</h2><p>Spiel deinen ersten Zug. Ich sage dir nach jedem Zug, ob er gut war, was besser wäre und worauf du achten musst.</p>`);
+  if(c.turn()==p.f&&p.lu&&p.lu.ply==c.history().length-1&&U[p.lu.ply]){const{u,fen,ply}=p.lu;neuTafel();const h=urteilHtml(u,fen);letzt={u,fen,ply,h,text:`${u.san}: ${u.titel}.`,gelesen:true};alt[ply]=letzt;st.dvs=VS;const k=kopfHtml(u);dran(`${k}<section class="sein"><h3>${B.name} hat ${de(last.san)} gespielt</h3><p>Du bist am Zug.</p></section>%ACHT%<section class="sein davor"><div class="mein">${h.slice(k.length)}</div></section>`)}
+  else if(c.turn()==p.f)dran(p.m.length?`<h2>Du bist am Zug</h2><p>${last?`${B.name} hat zuletzt ${de(last.san)} gespielt.`:''}</p>`:`<h2>Du beginnst</h2><p>Spiel deinen ersten Zug. Ich sage dir nach jedem Zug, ob er gut war, was besser wäre und worauf du achten musst.</p>`);
   else{tafel(`<h2>${B.name} ${p.m.length?'ist am Zug':'beginnt'}</h2><p>Ich erkläre dir gleich, was der Zug will.</p>`);liste();bot()}}
 
 // ---------- Freie Frage an den Trainer (nur wenn Claude in der App erreichbar ist) ----------
