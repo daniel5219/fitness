@@ -121,3 +121,5 @@ table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{text-align:le
 @media(min-width:900px){.zwei{grid-template-columns:1fr 1fr}.haupt-k{align-items:start}}
 @media(max-width:480px){.gegner{grid-template-columns:1fr 1fr}}
 .davor{padding-top:14px}
+.rat{background:color-mix(in srgb,#4f8740 30%,var(--tief));border-radius:12px;padding:11px 13px 5px;margin-top:12px}.rat h3{margin:0 0 5px;font-size:18px}.rat .zk{background:#ffffff14;padding:7px 9px}.davor h2{margin-top:2px}.tafel>.ur+p{margin-top:9px}.tafel>.ur.kn{padding:6px 10px;gap:10px;margin:-4px 0 0}.ur.kn>i{width:30px;height:30px;font-size:15px}.tafel>.ur.kn h2{font-size:18px}.tafel>.ur.kn+p{margin-top:7px}.tafel>p{margin-bottom:6px}.zug p{margin:8px 0 0;padding-top:8px;border-top:2px solid var(--feld)}.zug .leise{border:0;padding:0;margin:2px 0 0}.zug+.rat{margin-top:9px}
+.haupt-k.gr{background:#3f7033;width:100%}.haupt-k.gr strong{font-size:clamp(22px,6vw,28px)}.haupt-k.gr .mini{width:clamp(112px,34vw,220px)}

@@ -38,6 +38,7 @@ export class Board{
     if(this.chess.isCheck()){const k=this.chess.board().flat().find(p=>p&&p.type=='k'&&p.color==this.chess.turn());add(k.square,'schach')}
     if(this.sel){add(this.sel,'sel');for(const v of this.legal(this.sel))add(v.to,v.captured?'ring':'dot')}
     this.ma.innerHTML=m.join('')}
+  setArrows(a){this.arrows=a;this.draw()}
   legal(s){return this.can&&this.can==this.chess.turn()?this.chess.moves({square:s,verbose:true}):[]}
   draw(){this.sv.innerHTML=this.arrows.map(([a,b,c])=>{const[x,y]=this.p(a),[u,v]=this.p(b);const L=Math.hypot(u-x,v-y)||1,dx=(u-x)/L,dy=(v-y)/L,ex=u+.5-dx*.12,ey=v+.5-dy*.12,bx=ex-dx*.42,by=ey-dy*.42;
     return `<g class="${c||'gut'}"><line x1="${x+.5+dx*.25}" y1="${y+.5+dy*.25}" x2="${bx}" y2="${by}"/><path d="M${ex} ${ey}L${bx-dy*.26} ${by+dx*.26}L${bx+dy*.26} ${by-dx*.26}Z"/></g>`}).join('')}

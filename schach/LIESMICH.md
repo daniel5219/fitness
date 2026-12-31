@@ -1,6 +1,6 @@
 # Schach 1500
 
-Private Lernapp mit zwei Hauptmodi: Eröffnungen verstehen (jeder Zug mit Grund, typischen Fehlern und Antworten auf andere Gegnerzüge) und Partien mit Trainer (jeder Zug wird bewertet und erklärt). Dazu Taktik, Endspiele und Analyse.
+Private Lernapp. Hauptmodus: sofort gegen Stockfish spielen, der Trainer zeigt vor jedem Zug den besten Zug mit Grund und bewertet danach den gespielten. Der Bot wechselt die Eröffnung (`botStart` in `app.js`). Außerdem: Eröffnungen verstehen (jeder Zug mit Grund, typischen Fehlern und Antworten auf andere Gegnerzüge) und Partien mit Trainer (jeder Zug wird bewertet und erklärt). Dazu Taktik, Endspiele und Analyse.
 Läuft ohne Build-Schritt: Ordner auf einen Webserver legen und `index.html` öffnen.
 
 - `eroeffnungen.js`: alle Kurse als Text. Format steht in der ersten Zeile, neue Varianten einfach ergänzen.
@@ -9,6 +9,6 @@ Läuft ohne Build-Schritt: Ordner auf einen Webserver legen und `index.html` öf
 - `lektionen.json`: je Eröffnungsstellung gute Züge und typische Fehler, von Stockfish berechnet. Nach Änderungen an `eroeffnungen.js` neu erzeugen: im Ordner `werkzeug` (braucht `npm install stockfish`) `mkdir lk`, `node lek.mjs 0 4` bis `node lek.mjs 3 4`, dann `node zus.mjs`. `wiss2.mjs` prüft die Texte in `wissen.js`.
 - `aufgaben.json`: Taktikaufgaben (`f` Stellung vor dem Gegnerzug, `m` Züge, `t` Motive, `r` geschätzte Schwierigkeit). Mit Stockfish erzeugt.
 - `inhalt.js`: Motive, Endspiele, Etappen. `motor.js`: Gegnerstufen.
-- Nach Änderungen in `sw.js` die Version (`schach-v4`) erhöhen.
+- Nach Änderungen in `sw.js` die Version (`schach-v5`) erhöhen.
 
 Fremde Teile: Stockfish.js 19 (GPLv3, siehe `LIZENZ-stockfish.txt`, Quelltext: github.com/nmrugg/stockfish.js), chess.js (BSD-2), Figuren von Colin M. L. Burnett (GPLv2+).
