@@ -543,13 +543,21 @@ const TPL=[
 const TPLG=[['Push / Pull / Legs',[0,1,2],[[0,3],[1,4],[2,5]]],['Oberkörper / Unterkörper',[3,4],[[0,3],[1,4]]],['Ganzkörper A / B',[5,6],[[0,4],[2]]],['5×5 Kraft',[7,8],[[0,4],[2]]],['Hyrox',[9,10],[[1],[4]]]];
 
 // Daniels eigenes Training: wird nur in seinem Konto eingetragen (siehe addMine)
-const MYT=[['Upper Body',[['Schrägbank-Kurzhanteldrücken',2,10],['Brustgestütztes Kurzhantelrudern',2,10],['Kurzhantel-Schulterdrücken',2,10],['Kurzhantelrudern einarmig',2,10],['Seitheben (Kurzhantel)',2,15],['Schrägbank-Curls',2,10],['Hammer-Rotations-Curls',2,12],['Überkopf-Trizepsstrecken (Kurzhantel)',2,12]]]];
+const MYT=[['Oberkörper',[['Schrägbank-Kurzhanteldrücken',2,10],['Brustgestütztes Kurzhantelrudern',2,10],['Kurzhantel-Schulterdrücken',2,10],['Kurzhantelrudern einarmig',2,10],['Seitheben (Kurzhantel)',2,15],['Schrägbank-Curls',2,10],['Hammer-Rotations-Curls',2,12],['Überkopf-Trizepsstrecken (Kurzhantel)',2,12]]]];
 
 const mkMine=i=>MYT[i][1].map(([en,s,r])=>({id:slug(en),sets:s,tr:r})).filter(x=>EXM[x.id]);
 const isMine=()=>/gass(i|e)/i.test(((user&&user.email)||'')+' '+(S.settings.profile?.name||''));
-function addMine(){if(!isMine()||S.settings.mine1||!S.settings.onboarded||!S.routines.length)return;
-  S.settings.mine1=true;putMeta('settings');if(S.routines.some(r=>r.name==='Upper Body'))return;
-  const o={id:'upper-body-1',name:'Upper Body',plan:'',days:flex()?[]:[4],ord:S.routines.length,ex:mkMine(0)};S.routines.push(o);put('routines',o)}
+// Ersetzt einmalig die Übungen im vorhandenen Oberkörper-Training (Tage und Platz bleiben gleich)
+function addMine(){if(!isMine()||S.settings.mine2||!S.settings.onboarded||!S.routines.length)return;
+  const ub=S.routines.filter(r=>r.id==='upper-body-1'||r.name==='Upper Body'),rest=S.routines.filter(r=>!ub.includes(r));
+  let t=rest.find(r=>r.name.trim()==='Oberkörper')||rest.find(r=>/^oberkörper/i.test(r.name.trim()));
+  S.settings.mine2=true;
+  if(t){S.settings.oldUpper=clone(t);t.ex=mkMine(0)}
+  else{t=ub.shift()||{id:gid(),plan:'',days:flex()?[]:[4],ord:S.routines.length,ex:mkMine(0)};t.name='Oberkörper';if(!S.routines.includes(t))S.routines.push(t)}
+  const weg=new Set(ub.map(r=>r.id));S.routines=S.routines.filter(r=>!weg.has(r.id));weg.forEach(id=>del('routines',id));
+  const fix=w=>{if(w&&w.name==='Upper Body'){w.name=t.name;if(w.rid)w.rid=t.id;return true}};
+  if(fix(S.active))putMeta('active');S.workouts.forEach(w=>{if(fix(w))put('workouts',w)});
+  put('routines',t);putMeta('settings')}
 
 // Ausführung beim Antippen einer Übung, nur in Daniels Konto
 const HOW={
@@ -1061,7 +1069,7 @@ function finishW(){const a=S.active,done=a.ex.reduce((t,x)=>t+x.sets.filter(s=>s
 function pickM(){openM(head(pickFor==='replace'||pickFor==='rreplace'?'Übung ersetzen':'Übung hinzufügen')+`<input id="pq" data-in="pq" type="search" placeholder="Übung suchen" value="${esc(pq)}" aria-label="Übung suchen"><div class="chips">${MUS.map(m=>`<button class="chip ${m===pm?'on':''}" data-act="pmf" data-m="${m}">${m}</button>`).join('')}</div><div id="picklist">${libList(pq,pm,1)}</div>${pickFor==='replace'||pickFor==='rreplace'?'':`<div style="position:sticky;bottom:0;background:var(--bg);padding-top:10px"><button class="btn pri wide" data-act="pickOk" style="margin:0">${picked.length?picked.length+' hinzufügen':'Übungen antippen'}</button></div>`}`)}
 function rEdit(){const r=editR,plans=[...new Set(S.routines.map(x=>x.plan).filter(Boolean))];
   openM(head(r.isNew?'Neue Routine':'Routine bearbeiten')+`<div class="form"><label class="full">Name<input id="rname" data-in="rname" value="${esc(r.name)}" placeholder="z. B. Push-Tag"></label><label class="full">Plan (Gruppe)<input id="rplan" data-in="rplan" list="plans" value="${esc(r.plan||'')}" placeholder="z. B. Push Pull Legs"><datalist id="plans">${plans.map(p=>`<option value="${esc(p)}">`).join('')}</datalist></label></div>
-  ${r.isNew&&!r.ex.length&&isMine()&&!S.routines.some(x=>x.name==='Upper Body')?MYT.map(([n],i)=>`<button class="btn wide" data-act="myt" data-i="${i}">Vorlage: ${esc(n)}</button>`).join(''):''}
+  ${r.isNew&&!r.ex.length&&isMine()&&!S.routines.some(x=>/^oberkörper/i.test(x.name))?MYT.map(([n],i)=>`<button class="btn wide" data-act="myt" data-i="${i}">Vorlage: ${esc(n)}</button>`).join(''):''}
   ${flex()?'':`<p class="mut" style="margin:12px 0 6px">Trainingstage</p><div class="pick5" style="grid-template-columns:repeat(7,minmax(0,1fr))">${WD.map((d,i)=>`<button class="${(r.days||[]).includes(i)?'on':''}" data-act="rday" data-i="${i}">${d}</button>`).join('')}</div>`}
   ${r.ex.map((x,i)=>`<div class="rt"><div><b>${esc(EXM[x.id]?.n||'?')}</b><span><label>Sätze <input id="rs${i}" data-in="rs" data-i="${i}" type="number" inputmode="numeric" value="${esc(x.sets)}" style="width:60px;padding:6px"></label> <label>Wdh <input id="rr${i}" data-in="rr" data-i="${i}" type="number" inputmode="numeric" value="${esc(x.tr??'')}" style="width:60px;padding:6px"></label>${'wb'.includes(EXM[x.id]?.t)?` <label>kg <input id="rk${i}" data-in="rk" data-i="${i}" type="number" inputmode="decimal" step="0.5" value="${esc(x.kg??'')}" placeholder="–" style="width:68px;padding:6px"></label>`:''}</span></div>${'wb'.includes(EXM[x.id]?.t)&&!/Langhantel|SZ-Stange/.test(EXM[x.id]?.e||'')?`<button class="chip ${(x.uni??UNI.test(EXM[x.id]?.n||''))?'on':''}" data-act="runi" data-i="${i}" style="min-height:34px;padding:4px 10px;flex:none">${(x.uni??UNI.test(EXM[x.id]?.n||''))?'1 Hand':'2 Hände'}</button>`:''}<button class="ic" data-act="rmv" data-i="${i}" aria-label="Nach oben">↑</button><button class="ic" data-act="rrep" data-i="${i}" aria-label="Ersetzen">⇄</button><button class="ic" data-act="rdel" data-i="${i}" aria-label="Entfernen">✕</button></div>`).join('')}
   <button class="btn wide" data-act="pick" data-for="routine">Übung hinzufügen</button><div class="row2">${r.isNew?'<button class="btn" data-act="close">Abbrechen</button>':'<button class="btn dang" data-act="delR">Löschen</button>'}<button class="btn pri" data-act="saveR">Speichern</button></div>`)}
