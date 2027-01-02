@@ -544,7 +544,7 @@ const TPLG=[['Push / Pull / Legs',[0,1,2],[[0,3],[1,4],[2,5]]],['Oberkörper / U
 
 // Daniels eigenes Training: wird nur in seinem Konto eingetragen (siehe addMine)
 const MYT=[['Oberkörper',[['Schrägbank-Kurzhanteldrücken',2,10],['Brustgestütztes Kurzhantelrudern',2,10],['Kurzhantel-Schulterdrücken',2,10],['Kurzhantelrudern einarmig',2,10],['Seitheben (Kurzhantel)',2,15],['Schrägbank-Curls',2,10],['Hammer-Rotations-Curls',2,12],['Überkopf-Trizepsstrecken (Kurzhantel)',2,12]]],
-['Beine',[['Bulgarian Split Squats',2,10],['Kurzhantel-Kreuzheben gestreckt',3,10],['Step-ups',2,10],['Wadenheben einbeinig',3,15],['Wadenheben sitzend',2,15],['Seitstütz',2,30]]]];
+['Unterkörper',[['Bulgarian Split Squats',2,10],['Kurzhantel-Kreuzheben gestreckt',3,10],['Step-ups',2,10],['Wadenheben einbeinig',3,15],['Wadenheben sitzend',2,15],['Seitstütz',2,30]]]];
 
 const mkMine=i=>MYT[i][1].map(([en,s,r])=>({id:slug(en),sets:s,tr:r})).filter(x=>EXM[x.id]);
 const isMine=()=>/gass(i|e)/i.test(((user&&user.email)||'')+' '+(S.settings.profile?.name||''));
@@ -560,12 +560,17 @@ function addMine(){if(!isMine()||S.settings.mine2||!S.settings.onboarded||!S.rou
   if(fix(S.active))putMeta('active');S.workouts.forEach(w=>{if(fix(w))put('workouts',w)});
   put('routines',t);putMeta('settings')}
 
-// Beintraining Mi + Sa: ersetzt einmalig das vorhandene Beintraining, sonst neu
-function addLegs(){if(!isMine()||S.settings.mine3||!S.settings.onboarded||!S.routines.length)return;
-  S.settings.mine3=true;const re=/^(beine|unterkörper|legs)/i;
-  let t=S.routines.find(r=>r.name.trim()==='Beine')||S.routines.find(r=>re.test(r.name.trim()));
-  if(t)S.settings.oldLegs=clone(t);else{t={id:gid(),plan:'',ord:S.routines.length};S.routines.push(t)}
-  t.name='Beine';t.ex=mkMine(1);t.days=flex()?[]:[2,5];put('routines',t);putMeta('settings')}
+// Unterkörper Mi + Sa: ersetzt einmalig das vorhandene Training, sonst neu
+function addLegs(){if(!isMine()||S.settings.mine4||!S.settings.onboarded||!S.routines.length)return;
+  const R=S.routines,uk=/^unterkörper/i,old=S.settings.oldLegs,mein=S.settings.mine3?R.find(r=>r.name==='Beine'):null;
+  let t=mein&&old&&uk.test(old.name)?mein:R.find(r=>r.name.trim()==='Unterkörper')||R.find(r=>uk.test(r.name.trim()))||mein||R.find(r=>/^(beine|legs)/i.test(r.name.trim()));
+  S.settings.mine3=S.settings.mine4=true;
+  if(mein&&mein!==t){if(old&&old.id===mein.id){R[R.indexOf(mein)]=old;put('routines',old)}else{R.splice(R.indexOf(mein),1);del('routines',mein.id)}}
+  if(!t){t={id:gid(),plan:'',ord:R.length};R.push(t)}else if(t!==mein)S.settings.oldLegs=clone(t);
+  t.name='Unterkörper';t.ex=mkMine(1);t.days=flex()?[]:[2,5];
+  const fix=w=>{if(mein&&w&&w.name==='Beine'&&w.rid===mein.id){w.name=t.name;w.rid=t.id;return true}};
+  if(fix(S.active))putMeta('active');S.workouts.forEach(w=>{if(fix(w))put('workouts',w)});
+  put('routines',t);putMeta('settings')}
 
 // Ausführung beim Antippen einer Übung, nur in Daniels Konto
 const HOW={
